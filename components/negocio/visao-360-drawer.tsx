@@ -38,6 +38,7 @@ interface Visao360DrawerProps {
   onMarcarPerdido?: (negocio: Negocio) => void;
   onExcluirNegocio?: (negocioId: string) => void;
   etapas?: EtapaFunil[];
+  abaInicialTimeline?: 'nota' | 'tarefa' | 'log';
 }
 
 export function Visao360Drawer({
@@ -49,6 +50,7 @@ export function Visao360Drawer({
   onMarcarPerdido,
   onExcluirNegocio,
   etapas = DADOS_ETAPAS,
+  abaInicialTimeline = 'nota',
 }: Visao360DrawerProps) {
   // Escuta tecla ESC para fechar
   React.useEffect(() => {
@@ -236,6 +238,7 @@ export function Visao360Drawer({
               negocio={negocio}
               onAdicionarAtividade={handleAdicionarAtividade}
               onConcluirAtividade={handleConcluirAtividade}
+              abaInicial={abaInicialTimeline}
             />
           </div>
 

@@ -28,10 +28,13 @@ interface TopbarProps {
 
 const MODULOS_MAP: Record<string, string> = {
   '/': 'Pipeline Principal',
+  '/tarefas': 'Central de Tarefas',
   '/contatos': 'Base de Contatos',
   '/empresas': 'Carteira de Empresas',
   '/produtos': 'Catálogo de Produtos',
   '/dashboard': 'Analytics & Forecast',
+  '/automacoes': 'Automação de E-mails',
+  '/campanhas': 'Campanhas de E-mail',
   '/configuracoes': 'Configurações',
 };
 

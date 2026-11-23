@@ -27,6 +27,8 @@ import {
   type Empresa,
   type Produto,
   type Atividade,
+  type TarefaCentral,
+  type NegocioResumoTarefa,
   type CampoPersonalizadoDefinicao,
   type Membro,
   type UnidadeMedidaItem,
@@ -778,8 +780,8 @@ export async function buscarNegociosDoBanco(): Promise<Negocio[]> {
         maxSeq += 1;
         codigoCard = `#${maxSeq}`;
         // Persiste o código gerado no Supabase de forma assíncrona
-        const supabaseAnon = criarClienteAnonStateless();
-        supabaseAnon
+        const supabaseDados = (criarClienteServidorPrivilegiado() || createClient()) as any;
+        supabaseDados
           .from('negocios')
           .update({ campos_personalizados: { ...cp, codigo: codigoCard } })
           .eq('id', n.id)
@@ -918,6 +920,29 @@ export async function criarAtividadeNoBanco(
     criado_em: nova.criado_em || new Date().toISOString(),
   };
 
+  if (typeof window !== 'undefined') {
+    try {
+      const res = await fetch('/api/tarefas', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(atividadeLocal),
+      });
+      if (res.ok) {
+        const json = await res.json().catch(() => null);
+        if (json?.tarefa) {
+          return {
+            ...atividadeLocal,
+            id: json.tarefa.id || atividadeLocal.id,
+            criado_por: json.tarefa.criado_por_nome || atividadeLocal.criado_por,
+            criado_em: json.tarefa.criado_em || atividadeLocal.criado_em,
+          };
+        }
+      }
+    } catch (err) {
+      console.error('Erro ao salvar atividade via API /api/tarefas:', err);
+    }
+  }
+
   try {
     const supabaseAnon = criarClienteAnonStateless();
     if (!autorPadraoIdCache) {
@@ -944,7 +969,7 @@ export async function criarAtividadeNoBanco(
       criado_em: atividadeLocal.criado_em,
     };
 
-    const supabase = createClient() as any;
+    const supabase = (criarClienteServidorPrivilegiado() || createClient()) as any;
     const { error } = await supabase.from('atividades').insert(payload);
     if (error) {
       await supabaseAnon.from('atividades').insert(payload);
@@ -957,9 +982,22 @@ export async function criarAtividadeNoBanco(
 }
 
 export async function concluirAtividadeNoBanco(atividadeId: string): Promise<boolean> {
+  if (typeof window !== 'undefined') {
+    try {
+      const res = await fetch('/api/tarefas', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: atividadeId, concluida: true }),
+      });
+      if (res.ok) return true;
+    } catch (err) {
+      console.error('Erro ao concluir atividade via API /api/tarefas:', err);
+    }
+  }
+
   const agora = new Date().toISOString();
   try {
-    const supabase = createClient() as any;
+    const supabase = (criarClienteServidorPrivilegiado() || createClient()) as any;
     const { data, error } = await supabase
       .from('atividades')
       .update({ concluida_em: agora, atualizado_em: agora })
@@ -977,6 +1015,119 @@ export async function concluirAtividadeNoBanco(atividadeId: string): Promise<boo
   } catch (err) {
     console.error('Erro ao concluir atividade no Supabase:', err);
     return false;
+  }
+}
+
+export async function buscarTodasTarefasDoBanco(): Promise<TarefaCentral[]> {
+  if (typeof window !== 'undefined') {
+    try {
+      const res = await fetch('/api/tarefas', { cache: 'no-store' });
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.sucesso && Array.isArray(json.tarefas)) {
+          return json.tarefas;
+        }
+      }
+    } catch (err) {
+      console.warn('Erro ao buscar tarefas via API /api/tarefas:', err);
+    }
+  }
+  return [];
+}
+
+export async function buscarNegociosResumoParaTarefas(): Promise<NegocioResumoTarefa[]> {
+  if (typeof window !== 'undefined') {
+    try {
+      const res = await fetch('/api/tarefas?somente=negocios', { cache: 'no-store' });
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.sucesso && Array.isArray(json.negocios)) {
+          return json.negocios;
+        }
+      }
+    } catch (err) {
+      console.warn('Erro ao buscar resumo de negociações para tarefas:', err);
+    }
+  }
+  return [];
+}
+
+export async function criarTarefaCentralNoBanco(payload: {
+  titulo: string;
+  descricao?: string;
+  data_vencimento?: string;
+  negocio_id?: string;
+  contato_id?: string;
+  responsavel_id?: string;
+}): Promise<TarefaCentral> {
+  const res = await fetch('/api/tarefas', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      ...payload,
+      tipo: 'tarefa',
+    }),
+  });
+
+  const json = await res.json().catch(() => null);
+  if (!res.ok || !json?.tarefa) {
+    throw new Error(json?.erro || 'Não foi possível criar a tarefa.');
+  }
+
+  return json.tarefa as TarefaCentral;
+}
+
+export async function atualizarTarefaCentralNoBanco(
+  id: string,
+  dados: {
+    concluida?: boolean;
+    titulo?: string;
+    descricao?: string;
+    data_vencimento?: string;
+    responsavel_id?: string;
+    contato_id?: string;
+    origem?: 'atividades' | 'contato_jsonb';
+  }
+): Promise<TarefaCentral> {
+  const res = await fetch('/api/tarefas', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id, ...dados }),
+  });
+
+  const json = await res.json().catch(() => null);
+  if (!res.ok || !json?.tarefa) {
+    throw new Error(json?.erro || 'Não foi possível atualizar a tarefa.');
+  }
+
+  return json.tarefa as TarefaCentral;
+}
+
+export async function excluirTarefaCentralNoBanco(
+  id: string,
+  opcoes?: { contato_id?: string; origem?: 'atividades' | 'contato_jsonb' }
+): Promise<{ sucesso: boolean; erro?: string }> {
+  try {
+    const params = new URLSearchParams({ id });
+    if (opcoes?.contato_id) params.set('contato_id', opcoes.contato_id);
+    if (opcoes?.origem) params.set('origem', opcoes.origem);
+
+    const res = await fetch(`/api/tarefas?${params.toString()}`, {
+      method: 'DELETE',
+    });
+    const json = await res.json().catch(() => null);
+    if (!res.ok) {
+      return {
+        sucesso: false,
+        erro: json?.erro || 'Não foi possível excluir a tarefa.',
+      };
+    }
+    return { sucesso: true };
+  } catch (err) {
+    return {
+      sucesso: false,
+      erro: err instanceof Error ? err.message : 'Erro ao excluir tarefa.',
+    };
   }
 }
 
@@ -1315,10 +1466,24 @@ export async function salvarMovimentacaoEtapaBanco(
 export async function criarNegocioNoBanco(novo: Partial<Negocio>): Promise<Negocio> {
   let proximoCodigo = novo.codigo || novo.campos_personalizados?.codigo || '';
 
+  if (!proximoCodigo && typeof window !== 'undefined') {
+    try {
+      const res = await fetch('/api/negocios?acao=proximo_codigo', { cache: 'no-store' });
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.sucesso && typeof json.proximo_codigo === 'string') {
+          proximoCodigo = json.proximo_codigo;
+        }
+      }
+    } catch {
+      // fallback abaixo
+    }
+  }
+
   if (!proximoCodigo) {
     try {
-      const supabaseAnon = criarClienteAnonStateless();
-      const { data: existentes } = await supabaseAnon
+      const supabaseDados = (criarClienteServidorPrivilegiado() || createClient()) as any;
+      const { data: existentes } = await supabaseDados
         .from('negocios')
         .select('campos_personalizados')
         .eq('organizacao_id', ORG_PADRAO_ID);

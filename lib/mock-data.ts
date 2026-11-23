@@ -202,6 +202,49 @@ export interface Produto {
   campos_personalizados?: Record<string, any>;
 }
 
+export const OPCOES_TAREFAS_PIPELINE = [
+  'Retornar para o cliente no dia combinado.',
+  'Fazer follow-up do orçamento enviado.',
+  'Entrar em contato para verificar a aprovação da proposta.',
+  'Solicitar retorno sobre a negociação.',
+  'Enviar catálogo de produtos ou materiais complementares.',
+  'Confirmar dados para produção.',
+  'Realizar contato de pós-venda.',
+] as const;
+
+export interface TarefaCentral {
+  id: string;
+  tipo: 'ligacao' | 'reuniao' | 'whatsapp' | 'email' | 'nota' | 'tarefa';
+  titulo: string;
+  descricao?: string;
+  data_vencimento?: string;
+  concluida_em?: string;
+  criado_em: string;
+  criado_por_id?: string;
+  criado_por_nome: string;
+  criado_por_avatar?: string;
+  negocio_id?: string;
+  negocio_titulo?: string;
+  negocio_codigo?: string;
+  contato_id?: string;
+  contato_nome?: string;
+  contato_email?: string;
+  contato_whatsapp?: string;
+  empresa_nome?: string;
+  origem: 'atividades' | 'contato_jsonb';
+}
+
+export interface NegocioResumoTarefa {
+  id: string;
+  codigo?: string;
+  titulo: string;
+  status: string;
+  empresa_id?: string;
+  empresa_nome?: string;
+  contato_id?: string;
+  contato_nome?: string;
+}
+
 export interface Atividade {
   id: string;
   negocio_id: string;

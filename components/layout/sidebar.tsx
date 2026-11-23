@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   Kanban,
+  CheckSquare,
   Users,
   Building2,
   Package,
@@ -97,18 +98,19 @@ export function Sidebar() {
   const itens = React.useMemo(
     () => [
       { titulo: 'Pipeline de Vendas', href: '/', icone: Kanban, atalho: '1' },
-      { titulo: 'Base de Contatos', href: '/contatos', icone: Users, atalho: '2' },
-      { titulo: 'Carteira de Empresas', href: '/empresas', icone: Building2, atalho: '3' },
-      { titulo: 'Catálogo de Produtos', href: '/produtos', icone: Package, atalho: '4' },
-      { titulo: 'Analytics & Forecast', href: '/dashboard', icone: BarChart3, atalho: '5' },
-      { titulo: 'Automação de E-mails', href: '/automacoes', icone: Mail, atalho: '6' },
-      { titulo: 'Campanhas de E-mail', href: '/campanhas', icone: Megaphone, atalho: '7' },
-      { titulo: 'Configurações', href: '/configuracoes', icone: Settings, atalho: '8' },
+      { titulo: 'Central de Tarefas', href: '/tarefas', icone: CheckSquare, atalho: '2' },
+      { titulo: 'Base de Contatos', href: '/contatos', icone: Users, atalho: '3' },
+      { titulo: 'Carteira de Empresas', href: '/empresas', icone: Building2, atalho: '4' },
+      { titulo: 'Catálogo de Produtos', href: '/produtos', icone: Package, atalho: '5' },
+      { titulo: 'Analytics & Forecast', href: '/dashboard', icone: BarChart3, atalho: '6' },
+      { titulo: 'Automação de E-mails', href: '/automacoes', icone: Mail, atalho: '7' },
+      { titulo: 'Campanhas de E-mail', href: '/campanhas', icone: Megaphone, atalho: '8' },
+      { titulo: 'Configurações', href: '/configuracoes', icone: Settings, atalho: '9' },
     ],
     []
   );
 
-  // Suporte a atalhos de teclado Alt+1..6
+  // Suporte a atalhos de teclado Alt+1..9
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.altKey && !e.ctrlKey && !e.metaKey) {

@@ -19,28 +19,55 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { formatarDataHora, formatarData } from '@/lib/utils';
-import type { Negocio, Atividade } from '@/lib/mock-data';
+import {
+  OPCOES_TAREFAS_PIPELINE,
+  type Negocio,
+  type Atividade,
+} from '@/lib/mock-data';
+import { createClient } from '@/lib/supabase/client';
 import { ModalPropostaBrinday } from '@/components/negocio/modal-proposta-brinday';
 
 interface ColunaTimelineProps {
   negocio: Negocio;
   onAdicionarAtividade: (atividade: Atividade) => void;
   onConcluirAtividade: (atividadeId: string) => void;
+  abaInicial?: 'nota' | 'tarefa' | 'log';
 }
 
 export function ColunaTimeline({
   negocio,
   onAdicionarAtividade,
   onConcluirAtividade,
+  abaInicial = 'nota',
 }: ColunaTimelineProps) {
-  const [abaAtiva, setAbaAtiva] = React.useState<'nota' | 'tarefa' | 'log'>('nota');
+  const [abaAtiva, setAbaAtiva] = React.useState<'nota' | 'tarefa' | 'log'>(abaInicial);
   const [modalPropostaAberta, setModalPropostaAberta] = React.useState(false);
+  const [nomeUsuarioAtual, setNomeUsuarioAtual] = React.useState('Equipe Comercial');
+
+  React.useEffect(() => {
+    setAbaAtiva(abaInicial);
+  }, [abaInicial, negocio.id]);
+
+  React.useEffect(() => {
+    const supabase = createClient();
+    supabase.auth
+      .getUser()
+      .then(({ data }) => {
+        const u = data?.user;
+        if (!u) return;
+        const nome =
+          (u.user_metadata?.nome_completo as string | undefined)?.trim() ||
+          u.email?.split('@')[0];
+        if (nome) setNomeUsuarioAtual(nome);
+      })
+      .catch(() => { });
+  }, []);
 
   // Estados dos formulários de ação rápida
   const [conteudoNota, setConteudoNota] = React.useState('');
 
-  const [tituloTarefa, setTituloTarefa] = React.useState('');
-  const [tipoTarefa, setTipoTarefa] = React.useState<'tarefa' | 'reuniao' | 'ligacao' | 'whatsapp'>('reuniao');
+  const [tituloTarefa, setTituloTarefa] = React.useState<string>(OPCOES_TAREFAS_PIPELINE[0]);
+  const [observacaoTarefa, setObservacaoTarefa] = React.useState('');
   const [dataVencimento, setDataVencimento] = React.useState('');
 
   const [tituloLog, setTituloLog] = React.useState('');
@@ -57,7 +84,7 @@ export function ColunaTimeline({
       tipo: 'nota',
       titulo: conteudoNota,
       concluida_em: new Date().toISOString(),
-      criado_por: 'Carlos Silva',
+      criado_por: nomeUsuarioAtual,
       criado_em: new Date().toISOString(),
     });
 
@@ -71,14 +98,18 @@ export function ColunaTimeline({
     onAdicionarAtividade({
       id: crypto.randomUUID(),
       negocio_id: negocio.id,
-      tipo: tipoTarefa,
+      tipo: 'tarefa',
       titulo: tituloTarefa,
-      data_vencimento: dataVencimento || new Date(Date.now() + 24 * 3600 * 1000).toISOString(),
-      criado_por: 'Carlos Silva',
+      descricao: observacaoTarefa.trim() || undefined,
+      data_vencimento: dataVencimento
+        ? new Date(dataVencimento).toISOString()
+        : new Date(Date.now() + 24 * 3600 * 1000).toISOString(),
+      criado_por: nomeUsuarioAtual,
       criado_em: new Date().toISOString(),
     });
 
-    setTituloTarefa('');
+    setTituloTarefa(OPCOES_TAREFAS_PIPELINE[0]);
+    setObservacaoTarefa('');
     setDataVencimento('');
   };
 
@@ -93,7 +124,7 @@ export function ColunaTimeline({
       titulo: tituloLog,
       descricao: descricaoLog,
       concluida_em: new Date().toISOString(),
-      criado_por: 'Carlos Silva',
+      criado_por: nomeUsuarioAtual,
       criado_em: new Date().toISOString(),
     });
 
@@ -116,11 +147,10 @@ export function ColunaTimeline({
         <div className="flex items-center gap-1 border-b border-border/60 pb-2 mb-3">
           <button
             onClick={() => setAbaAtiva('nota')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-              abaAtiva === 'nota'
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${abaAtiva === 'nota'
                 ? 'bg-accent text-foreground font-semibold'
                 : 'text-muted-foreground hover:bg-accent/50 hover:text-foreground'
-            }`}
+              }`}
           >
             <FileText className="h-3.5 w-3.5 text-amber-400" />
             <span>Criar Nota</span>
@@ -128,11 +158,10 @@ export function ColunaTimeline({
 
           <button
             onClick={() => setAbaAtiva('tarefa')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-              abaAtiva === 'tarefa'
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${abaAtiva === 'tarefa'
                 ? 'bg-accent text-foreground font-semibold'
                 : 'text-muted-foreground hover:bg-accent/50 hover:text-foreground'
-            }`}
+              }`}
           >
             <CheckSquare className="h-3.5 w-3.5 text-emerald-400" />
             <span>Agendar Tarefa</span>
@@ -140,11 +169,10 @@ export function ColunaTimeline({
 
           <button
             onClick={() => setAbaAtiva('log')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-              abaAtiva === 'log'
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${abaAtiva === 'log'
                 ? 'bg-accent text-foreground font-semibold'
                 : 'text-muted-foreground hover:bg-accent/50 hover:text-foreground'
-            }`}
+              }`}
           >
             <PhoneCall className="h-3.5 w-3.5 text-sky-400" />
             <span>Log Ligação/WhatsApp</span>
@@ -183,29 +211,28 @@ export function ColunaTimeline({
         {/* Formulário Aba Tarefa */}
         {abaAtiva === 'tarefa' && (
           <form onSubmit={handleSalvarTarefa} className="space-y-2.5">
-            <Input
-              value={tituloTarefa}
-              onChange={(e) => setTituloTarefa(e.target.value)}
-              placeholder="O que precisa ser feito? (Ex: Apresentar proposta técnica)"
-              className="h-8"
-              required
-            />
-            <div className="grid grid-cols-2 gap-2.5">
-              <div>
-                <label className="text-[10px] text-muted-foreground block mb-0.5">Tipo</label>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div className="sm:col-span-2">
+                <label className="text-[10px] text-muted-foreground block mb-0.5">
+                  Tarefa a realizar *
+                </label>
                 <select
-                  value={tipoTarefa}
-                  onChange={(e) => setTipoTarefa(e.target.value as any)}
+                  value={tituloTarefa}
+                  onChange={(e) => setTituloTarefa(e.target.value)}
+                  required
                   className="flex h-8 w-full rounded-md border border-input bg-background/50 px-2 py-1 text-xs text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                 >
-                  <option value="reuniao" className="bg-card">Reunião / Demo</option>
-                  <option value="tarefa" className="bg-card">Tarefa Geral</option>
-                  <option value="ligacao" className="bg-card">Ligação de Follow-up</option>
-                  <option value="whatsapp" className="bg-card">Mensagem WhatsApp</option>
+                  {OPCOES_TAREFAS_PIPELINE.map((opcao) => (
+                    <option key={opcao} value={opcao} className="bg-card text-foreground">
+                      {opcao}
+                    </option>
+                  ))}
                 </select>
               </div>
               <div>
-                <label className="text-[10px] text-muted-foreground block mb-0.5">Vencimento</label>
+                <label className="text-[10px] text-muted-foreground block mb-0.5">
+                  Vencimento
+                </label>
                 <Input
                   type="datetime-local"
                   value={dataVencimento}
@@ -214,6 +241,12 @@ export function ColunaTimeline({
                 />
               </div>
             </div>
+            <Input
+              value={observacaoTarefa}
+              onChange={(e) => setObservacaoTarefa(e.target.value)}
+              placeholder="Observações adicionais (opcional)..."
+              className="h-8 text-xs"
+            />
             <div className="flex justify-end">
               <Button type="submit" size="sm" className="gap-1.5">
                 <Calendar className="h-3.5 w-3.5" />
@@ -295,11 +328,10 @@ export function ColunaTimeline({
           return (
             <div
               key={ativ.id}
-              className={`rounded-xl border p-3.5 transition-colors space-y-2 ${
-                isConcluida
+              className={`rounded-xl border p-3.5 transition-colors space-y-2 ${isConcluida
                   ? 'border-border/60 bg-card/40'
                   : 'border-amber-900/40 bg-card shadow-sm'
-              }`}
+                }`}
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-start gap-2.5">
@@ -334,9 +366,8 @@ export function ColunaTimeline({
 
                   <div>
                     <span
-                      className={`text-xs font-semibold ${
-                        isConcluida ? 'text-foreground line-through opacity-80' : 'text-foreground'
-                      }`}
+                      className={`text-xs font-semibold ${isConcluida ? 'text-foreground line-through opacity-80' : 'text-foreground'
+                        }`}
                     >
                       {ativ.titulo}
                     </span>

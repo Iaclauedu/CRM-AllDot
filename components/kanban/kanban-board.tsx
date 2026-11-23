@@ -191,6 +191,7 @@ export function KanbanBoard({
 
   // Visão 360º Drawer
   const [negocio360, setNegocio360] = React.useState<Negocio | null>(null);
+  const [abaInicial360, setAbaInicial360] = React.useState<'nota' | 'tarefa' | 'log'>('nota');
 
   // Filtros rápidos em pílulas (Pill Filters do RD Station)
   const [busca, setBusca] = React.useState('');
@@ -722,6 +723,7 @@ export function KanbanBoard({
                       etapa={etapa}
                       negocios={dealsDaEtapa}
                       onCardClick={(n) => {
+                        setAbaInicial360('nota');
                         setNegocio360(n);
                         onCardClick?.(n);
                       }}
@@ -729,6 +731,7 @@ export function KanbanBoard({
                         setModalNovoNegocioAberta(true);
                       }}
                       onCriarTarefa={(n) => {
+                        setAbaInicial360('tarefa');
                         setNegocio360(n);
                       }}
                     />
@@ -764,10 +767,14 @@ export function KanbanBoard({
           negocios={negociosFiltrados}
           etapas={etapas}
           onCardClick={(n) => {
+            setAbaInicial360('nota');
             setNegocio360(n);
             onCardClick?.(n);
           }}
-          onAdicionarTarefa={(n) => setNegocio360(n)}
+          onAdicionarTarefa={(n) => {
+            setAbaInicial360('tarefa');
+            setNegocio360(n);
+          }}
           onAdicionarNegocio={(etapaId) => setModalNovoNegocioAberta(true)}
         />
       )}
@@ -790,6 +797,7 @@ export function KanbanBoard({
         open={!!negocio360}
         onOpenChange={(open) => !open && setNegocio360(null)}
         etapas={etapas}
+        abaInicialTimeline={abaInicial360}
         onAtualizarNegocio={(id, campos) => {
           setNegocios((prev) =>
             prev.map((n) => (n.id === id ? { ...n, ...campos } : n))
