@@ -4,10 +4,13 @@
 
 @layer base {
   :root {
-    --background: 210 40% 98%; /* #f8fafc */
-    --foreground: 222 47% 11%; /* #0f172a */
+    --background: 210 40% 98%;
+    /* #f8fafc */
+    --foreground: 222 47% 11%;
+    /* #0f172a */
 
-    --card: 0 0% 100%; /* #ffffff */
+    --card: 0 0% 100%;
+    /* #ffffff */
     --card-foreground: 222 47% 11%;
 
     --popover: 0 0% 100%;
@@ -19,22 +22,27 @@
     --brand-sidebar-bg: #0B132B;
     --brand-topbar-bg: #0B132B;
 
-    --primary: 343 78% 51%; /* Dynamic brand primary */
+    --primary: 343 78% 51%;
+    /* Dynamic brand primary */
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 210 40% 96.1%; /* #f1f5f9 */
+    --secondary: 210 40% 96.1%;
+    /* #f1f5f9 */
     --secondary-foreground: 222 47% 11.2%;
 
     --muted: 210 40% 96.1%;
-    --muted-foreground: 215 16% 47%; /* #64748b */
+    --muted-foreground: 215 16% 47%;
+    /* #64748b */
 
-    --accent: 343 100% 97%; /* #fdf2f5 */
+    --accent: 343 100% 97%;
+    /* #fdf2f5 */
     --accent-foreground: 343 78% 51%;
 
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 98%;
 
-    --border: 214.3 31.8% 91.4%; /* #e2e8f0 */
+    --border: 214.3 31.8% 91.4%;
+    /* #e2e8f0 */
     --input: 214.3 31.8% 91.4%;
     --ring: 343 78% 51%;
 
@@ -76,6 +84,7 @@
   * {
     @apply border-border;
   }
+
   body {
     @apply bg-background text-foreground antialiased;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
@@ -83,22 +92,50 @@
 }
 
 /* Custom Scrollbar */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #94a3b8 transparent;
+  }
+
+  .dark * {
+    scrollbar-color: #475569 transparent;
+  }
+}
+
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 10px;
+  height: 10px;
 }
 
 ::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: rgba(148, 163, 184, 0.14);
   border-radius: 9999px;
 }
 
-::-webkit-scrollbar-thumb:hover {
+::-webkit-scrollbar-thumb {
   background: #94a3b8;
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: #475569;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
+  border: 2px solid transparent;
+  background-clip: content-box;
 }
 
 /* Regras de Impressão de Alta Qualidade para a Proposta Comercial BrinDay */
@@ -108,7 +145,8 @@
     margin: 0;
   }
 
-  html, body {
+  html,
+  body {
     margin: 0 !important;
     padding: 0 !important;
     background: #ffffff !important;
@@ -121,7 +159,7 @@
   }
 
   /* Oculta elementos fora do portal de impressão (apenas na janela principal) */
-  body:not(.iframe-impressao) > *:not([data-radix-portal]):not(#portal-proposta):not(#iframe-impressao-proposta) {
+  body:not(.iframe-impressao)>*:not([data-radix-portal]):not(#portal-proposta):not(#iframe-impressao-proposta) {
     display: none !important;
   }
 

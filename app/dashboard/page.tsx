@@ -68,11 +68,11 @@ export default function PaginaDashboard() {
   return (
     <div className="flex h-screen w-full overflow-hidden bg-background">
       <Sidebar />
-      <div className="flex flex-1 flex-col overflow-hidden">
+      <div className="flex flex-1 min-w-0 flex-col overflow-hidden">
         <Topbar />
         <CommandPalette />
 
-        <div className="flex-1 overflow-y-auto p-8 space-y-6">
+        <div className="flex-1 overflow-auto p-6 sm:p-8 space-y-6">
           {/* Header */}
           <div className="flex items-center justify-between border-b border-border/80 pb-4">
             <div>

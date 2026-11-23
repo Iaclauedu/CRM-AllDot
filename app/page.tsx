@@ -40,7 +40,7 @@ export default function PaginaInicialPipeline() {
   return (
     <div className="flex h-screen w-full overflow-hidden bg-background">
       <Sidebar />
-      <div className="flex flex-1 flex-col overflow-hidden">
+      <div className="flex flex-1 min-w-0 flex-col overflow-hidden">
         <Topbar onAbrirNovoNegocio={() => abrirNovoNegocioFn?.()} nomeFunil={nomeFunil} />
         <CommandPalette />
 

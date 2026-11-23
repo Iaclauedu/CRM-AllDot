@@ -52,6 +52,8 @@ export interface Contato {
   telefone_whatsapp: string;
   cargo: string;
   responsavel_id: string;
+  responsavel_nome?: string;
+  responsavel_avatar?: string;
   criado_em: string;
   consentimento_email?: boolean;
   descadastrado_email?: boolean;

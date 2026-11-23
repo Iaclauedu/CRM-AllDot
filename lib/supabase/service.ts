@@ -1429,8 +1429,22 @@ export async function criarNegocioNoBanco(novo: Partial<Negocio>): Promise<Negoc
 // ==============================================================================
 
 export async function buscarContatosDoBanco(): Promise<Contato[]> {
+  if (typeof window !== 'undefined') {
+    try {
+      const res = await fetch('/api/contatos', { cache: 'no-store' });
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.sucesso && Array.isArray(json.contatos)) {
+          return json.contatos;
+        }
+      }
+    } catch (err) {
+      console.warn('Erro ao buscar contatos via API /api/contatos:', err);
+    }
+  }
+
   try {
-    const supabase = createClient() as any;
+    const supabase = (criarClienteServidorPrivilegiado() || createClient()) as any;
     let { data, error } = await supabase
       .from('contatos')
       .select('*, empresa:empresas(nome)')
@@ -1484,9 +1498,24 @@ export async function criarContatoNoBanco(novo: Partial<Contato>): Promise<Conta
     cargo: novo.cargo || '',
     empresa_id: novo.empresa_id || '',
     empresa_nome: novo.empresa_nome || '',
-    responsavel_id: novo.responsavel_id || DADOS_MEMBROS[0].id,
+    responsavel_id: novo.responsavel_id || '',
     criado_em: new Date().toISOString(),
   };
+
+  if (typeof window !== 'undefined') {
+    const res = await fetch('/api/contatos', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(contatoLocal),
+    });
+
+    const json = await res.json().catch(() => null);
+    if (!res.ok || !json?.contato) {
+      throw new Error(json?.erro || 'Não foi possível cadastrar o contato.');
+    }
+
+    return json.contato as Contato;
+  }
 
   const payload = {
     id: contatoLocal.id,
@@ -1500,7 +1529,7 @@ export async function criarContatoNoBanco(novo: Partial<Contato>): Promise<Conta
   };
 
   try {
-    const supabase = createClient() as any;
+    const supabase = (criarClienteServidorPrivilegiado() || createClient()) as any;
     const { error } = await supabase.from('contatos').insert(payload);
     if (error) {
       const supabaseAnon = criarClienteAnonStateless();
@@ -1513,11 +1542,120 @@ export async function criarContatoNoBanco(novo: Partial<Contato>): Promise<Conta
   return contatoLocal;
 }
 
+export async function atualizarContatoNoBanco(
+  contatoId: string,
+  dados: Partial<Contato>
+): Promise<Contato> {
+  if (typeof window !== 'undefined') {
+    const res = await fetch('/api/contatos', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: contatoId, dados }),
+    });
+
+    const json = await res.json().catch(() => null);
+    if (!res.ok || !json?.contato) {
+      throw new Error(json?.erro || 'Não foi possível atualizar o contato.');
+    }
+
+    return json.contato as Contato;
+  }
+
+  const supabase = (criarClienteServidorPrivilegiado() || createClient()) as any;
+  const { data, error } = await supabase
+    .from('contatos')
+    .update({
+      ...(dados.nome !== undefined ? { nome: dados.nome } : {}),
+      ...(dados.email !== undefined ? { email: dados.email } : {}),
+      ...(dados.telefone_whatsapp !== undefined
+        ? { telefone_whatsapp: dados.telefone_whatsapp }
+        : {}),
+      ...(dados.cargo !== undefined ? { cargo: dados.cargo } : {}),
+      ...(dados.empresa_id !== undefined ? { empresa_id: dados.empresa_id || null } : {}),
+      ...(dados.responsavel_id !== undefined
+        ? { responsavel_id: dados.responsavel_id || null }
+        : {}),
+      atualizado_em: new Date().toISOString(),
+    })
+    .eq('id', contatoId)
+    .select('*, empresa:empresas(nome)')
+    .single();
+
+  if (error || !data) {
+    throw new Error(error?.message || 'Não foi possível atualizar o contato.');
+  }
+
+  return {
+    id: data.id,
+    empresa_id: data.empresa_id || '',
+    empresa_nome: data.empresa?.nome || '',
+    nome: data.nome || '',
+    email: data.email || '',
+    telefone_whatsapp: data.telefone_whatsapp || '',
+    cargo: data.cargo || '',
+    responsavel_id: data.responsavel_id || '',
+    criado_em: data.criado_em,
+  };
+}
+
+export async function excluirContatoNoBanco(
+  contatoId: string
+): Promise<{ sucesso: boolean; erro?: string }> {
+  if (typeof window !== 'undefined') {
+    try {
+      const res = await fetch(`/api/contatos?id=${encodeURIComponent(contatoId)}`, {
+        method: 'DELETE',
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) {
+        return {
+          sucesso: false,
+          erro: json?.erro || 'Não foi possível excluir o contato.',
+        };
+      }
+      return { sucesso: true };
+    } catch (err) {
+      return {
+        sucesso: false,
+        erro: err instanceof Error ? err.message : 'Erro ao excluir contato.',
+      };
+    }
+  }
+
+  try {
+    const supabase = (criarClienteServidorPrivilegiado() || createClient()) as any;
+    const { error } = await supabase.from('contatos').delete().eq('id', contatoId);
+    if (error) {
+      return { sucesso: false, erro: error.message };
+    }
+    return { sucesso: true };
+  } catch (err) {
+    return {
+      sucesso: false,
+      erro: err instanceof Error ? err.message : 'Erro ao excluir contato.',
+    };
+  }
+}
+
 // ==============================================================================
 // 3. EMPRESAS & CLIENTES (PF / PJ)
 // ==============================================================================
 
 export async function buscarEmpresasDoBanco(): Promise<Empresa[]> {
+  if (typeof window !== 'undefined') {
+    try {
+      const res = await fetch('/api/contatos?somente=empresas', { cache: 'no-store' });
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.sucesso && Array.isArray(json.empresas)) {
+          return json.empresas;
+        }
+      }
+    } catch (err) {
+      console.warn('Erro ao buscar empresas via API /api/contatos:', err);
+    }
+  }
+
   try {
     const supabase = createClient() as any;
     let { data, error } = await supabase
@@ -1785,6 +1923,23 @@ export async function atualizarEmpresaNoBanco(
 const STORAGE_CAMPOS_PRODUTO_KEY = 'alldot_campos_produto_v1';
 
 export async function buscarCamposPersonalizadosProduto(): Promise<CampoPersonalizadoDefinicao[]> {
+  if (typeof window !== 'undefined') {
+    try {
+      const res = await fetch('/api/produtos?somente=campos', { cache: 'no-store' });
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.sucesso && Array.isArray(json.campos)) {
+          try {
+            localStorage.setItem(STORAGE_CAMPOS_PRODUTO_KEY, JSON.stringify(json.campos));
+          } catch (e) { }
+          return json.campos;
+        }
+      }
+    } catch (err) {
+      console.warn('Erro ao consultar campos personalizados via API:', err);
+    }
+  }
+
   try {
     const supabase = createClient() as any;
     let { data, error } = await supabase
@@ -2078,8 +2233,22 @@ export async function buscarCategoriasProdutoDoBanco(): Promise<CategoriaProduto
 }
 
 export async function buscarProdutosDoBanco(): Promise<Produto[]> {
+  if (typeof window !== 'undefined') {
+    try {
+      const res = await fetch('/api/produtos', { cache: 'no-store' });
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.sucesso && Array.isArray(json.produtos)) {
+          return json.produtos;
+        }
+      }
+    } catch (err) {
+      console.warn('Erro ao buscar produtos via API /api/produtos:', err);
+    }
+  }
+
   try {
-    const supabase = createClient() as any;
+    const supabase = (criarClienteServidorPrivilegiado() || createClient()) as any;
     const selectCompleto =
       '*, unidade_ref:unidades_medidas(id, nome, sigla), categoria_ref:categoria_produto(id, nome)';
 
@@ -2208,6 +2377,21 @@ export async function criarProdutoNoBanco(novo: Partial<Produto>): Promise<Produ
     campos_personalizados: camposCustomLimpos,
   };
 
+  if (typeof window !== 'undefined') {
+    const res = await fetch('/api/produtos', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(produtoLocal),
+    });
+
+    const json = await res.json().catch(() => null);
+    if (!res.ok || !json?.produto) {
+      throw new Error(json?.erro || 'Não foi possível cadastrar o produto.');
+    }
+
+    return json.produto as Produto;
+  }
+
   const payloadBanco: any = {
     id: produtoLocal.id,
     organizacao_id: ORG_PADRAO_ID,
@@ -2308,8 +2492,20 @@ export async function atualizarProdutoNoBanco(
 }
 
 export async function excluirProdutoNoBanco(produtoId: string): Promise<boolean> {
+  if (typeof window !== 'undefined') {
+    try {
+      const res = await fetch(`/api/produtos?id=${encodeURIComponent(produtoId)}`, {
+        method: 'DELETE',
+      });
+      return res.ok;
+    } catch (err) {
+      console.error('Erro ao excluir produto via API:', err);
+      return false;
+    }
+  }
+
   try {
-    const supabase = createClient() as any;
+    const supabase = (criarClienteServidorPrivilegiado() || createClient()) as any;
     const { error } = await supabase.from('produtos').delete().eq('id', produtoId);
     if (error) {
       const supabaseAnon = criarClienteAnonStateless();
@@ -2329,6 +2525,21 @@ export async function excluirProdutoNoBanco(produtoId: string): Promise<boolean>
 let memoriaMembros: Membro[] = [];
 
 export async function buscarMembrosDoBanco(): Promise<Membro[]> {
+  if (typeof window !== 'undefined') {
+    try {
+      const res = await fetch('/api/membros', { cache: 'no-store' });
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.sucesso && Array.isArray(json.membros)) {
+          memoriaMembros = json.membros;
+          return json.membros;
+        }
+      }
+    } catch (err) {
+      console.warn('Erro ao buscar membros via API /api/membros:', err);
+    }
+  }
+
   try {
     const supabase = createClient() as any;
 

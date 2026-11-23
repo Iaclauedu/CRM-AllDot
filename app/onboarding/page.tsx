@@ -26,7 +26,7 @@ export default function PaginaOnboarding() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-background p-4 relative overflow-hidden">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-background p-4 relative overflow-y-auto overflow-x-hidden">
       {/* Background Glow */}
       <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 h-96 w-96 rounded-full bg-emerald-500/10 blur-[120px] pointer-events-none" />
 

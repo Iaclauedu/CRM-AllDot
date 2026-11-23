@@ -15,7 +15,10 @@ import {
   Trash2,
   Loader2,
   X,
+  Search,
 } from 'lucide-react';
+import { ModalCadastrarProdutoRapido } from '@/components/produtos/modal-cadastrar-produto-rapido';
+import { ModalCatalogoProdutosResumido } from '@/components/produtos/modal-catalogo-produtos-resumido';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -78,6 +81,28 @@ export function ColunaPropriedades({
   const [editandoItemId, setEditandoItemId] = React.useState<string | null>(null);
   const [editandoQtd, setEditandoQtd] = React.useState<number>(1);
   const [editandoValorUnitario, setEditandoValorUnitario] = React.useState<number>(0);
+
+  // Estados para cadastro e consulta rápida de produtos pelo vendedor
+  const [modalCadastrarProdutoAberto, setModalCadastrarProdutoAberto] = React.useState(false);
+  const [modalVerCatalogoAberto, setModalVerCatalogoAberto] = React.useState(false);
+  const [filtroBuscaProduto, setFiltroBuscaProduto] = React.useState('');
+
+  const catalogoFiltrado = React.useMemo(() => {
+    const termo = filtroBuscaProduto.toLowerCase().trim();
+    if (!termo) return catalogoProdutos;
+    return catalogoProdutos.filter(
+      (p) =>
+        p.nome.toLowerCase().includes(termo) ||
+        (p.codigo_sku && p.codigo_sku.toLowerCase().includes(termo))
+    );
+  }, [catalogoProdutos, filtroBuscaProduto]);
+
+  const handleProdutoCriadoRapido = (novoProd: Produto) => {
+    setCatalogoProdutos((prev) => [novoProd, ...prev]);
+    setProdutoSelecionadoId(novoProd.id);
+    setValorUnitarioCustom(novoProd.valor);
+    setAdicionandoProduto(true);
+  };
 
   // Sincroniza valorTemp e origemLead caso o negócio mude externamente
   React.useEffect(() => {
@@ -701,17 +726,30 @@ export function ColunaPropriedades({
             Produtos / Itens ({negocio.produtos?.length || 0})
           </h4>
 
-          {/* Botão Adicionar Produto (Livre em qualquer etapa) */}
-          {!adicionandoProduto && (
+          {/* Botões de Ação de Produtos */}
+          <div className="flex items-center gap-1.5">
             <button
-              onClick={handleAbrirAdicionar}
-              className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium bg-[#E42358]/10 text-[#E42358] hover:bg-[#E42358]/20 transition-colors"
-              title="Adicionar produto ou serviço a este negócio"
+              type="button"
+              onClick={() => setModalVerCatalogoAberto(true)}
+              className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium border border-border bg-card text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+              title="Visualizar catálogo completo de produtos cadastrados"
             >
-              <Plus className="h-3 w-3" />
-              Adicionar
+              <Package className="h-3 w-3 text-emerald-400" />
+              Ver Catálogo
             </button>
-          )}
+
+            {!adicionandoProduto && (
+              <button
+                type="button"
+                onClick={handleAbrirAdicionar}
+                className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium bg-[#E42358]/10 text-[#E42358] hover:bg-[#E42358]/20 transition-colors"
+                title="Adicionar produto ou serviço a este negócio"
+              >
+                <Plus className="h-3 w-3" />
+                Adicionar
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Formulário Inline para Adicionar Produto */}
@@ -723,7 +761,10 @@ export function ColunaPropriedades({
                 Adicionar Produto ao Negócio
               </span>
               <button
-                onClick={() => setAdicionandoProduto(false)}
+                onClick={() => {
+                  setAdicionandoProduto(false);
+                  setFiltroBuscaProduto('');
+                }}
                 className="text-muted-foreground hover:text-foreground"
               >
                 <X className="h-3.5 w-3.5" />
@@ -732,26 +773,50 @@ export function ColunaPropriedades({
 
             <div className="space-y-2">
               <div>
-                <label className="text-muted-foreground text-[10px] block mb-0.5">
-                  Item / Produto
-                </label>
-                <select
-                  value={produtoSelecionadoId}
-                  onChange={(e) => handleTrocarProdutoSelecionado(e.target.value)}
-                  className="flex h-8 w-full rounded-md border border-input bg-card px-2 py-1 text-xs text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                >
-                  {catalogoProdutos.length > 0 ? (
-                    catalogoProdutos.map((prod) => (
-                      <option key={prod.id} value={prod.id} className="bg-card">
-                        {prod.nome} ({prod.unidade_medida || 'Unidade'}) — Catálogo: {formatarMoeda(prod.valor)}
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-muted-foreground text-[10px]">
+                    Item / Produto do Catálogo
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setModalCadastrarProdutoAberto(true)}
+                    className="inline-flex items-center gap-1 text-[10px] text-emerald-400 hover:text-emerald-300 font-medium transition-colors"
+                    title="Cadastrar um novo produto que ainda não está no catálogo"
+                  >
+                    <Plus className="h-2.5 w-2.5" />
+                    + Cadastrar Novo Produto
+                  </button>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="relative">
+                    <Search className="absolute left-2 top-2 h-3.5 w-3.5 text-muted-foreground" />
+                    <Input
+                      value={filtroBuscaProduto}
+                      onChange={(e) => setFiltroBuscaProduto(e.target.value)}
+                      placeholder="Filtrar por nome ou SKU..."
+                      className="pl-7 h-7 text-xs bg-card"
+                    />
+                  </div>
+
+                  <select
+                    value={produtoSelecionadoId}
+                    onChange={(e) => handleTrocarProdutoSelecionado(e.target.value)}
+                    className="flex h-8 w-full rounded-md border border-input bg-card px-2 py-1 text-xs text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  >
+                    {catalogoFiltrado.length > 0 ? (
+                      catalogoFiltrado.map((prod) => (
+                        <option key={prod.id} value={prod.id} className="bg-card">
+                          {prod.nome} ({prod.unidade_medida || 'Unidade'}) — Catálogo: {formatarMoeda(prod.valor)} {prod.codigo_sku ? `[${prod.codigo_sku}]` : ''}
+                        </option>
+                      ))
+                    ) : (
+                      <option value="" className="bg-card">
+                        Nenhum produto encontrado com este nome
                       </option>
-                    ))
-                  ) : (
-                    <option value="" className="bg-card">
-                      Nenhum produto ativo disponível
-                    </option>
-                  )}
-                </select>
+                    )}
+                  </select>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -941,6 +1006,21 @@ export function ColunaPropriedades({
           </div>
         )}
       </div>
+
+      <ModalCadastrarProdutoRapido
+        open={modalCadastrarProdutoAberto}
+        onOpenChange={setModalCadastrarProdutoAberto}
+        onProdutoCriado={handleProdutoCriadoRapido}
+      />
+
+      <ModalCatalogoProdutosResumido
+        open={modalVerCatalogoAberto}
+        onOpenChange={setModalVerCatalogoAberto}
+        onSelecionarProduto={(prod) => {
+          handleTrocarProdutoSelecionado(prod.id);
+          setAdicionandoProduto(true);
+        }}
+      />
     </div>
   );
 }

@@ -59,9 +59,11 @@ export default function PaginaProdutos() {
     React.useState<CategoriaProdutoItem[]>(DADOS_CATEGORIAS_PRODUTO);
   const [camposDefinicoes, setCamposDefinicoes] = React.useState<CampoPersonalizadoDefinicao[]>([]);
   const [busca, setBusca] = React.useState('');
+  const [categoriaSelecionada, setCategoriaSelecionada] = React.useState('todas');
   const [modalAberta, setModalAberta] = React.useState(false);
   const [modalCamposAberta, setModalCamposAberta] = React.useState(false);
   const [produtoEditando, setProdutoEditando] = React.useState<Produto | null>(null);
+  const [carregandoProdutos, setCarregandoProdutos] = React.useState(true);
   const [salvando, setSalvando] = React.useState(false);
   const [processandoImagem, setProcessandoImagem] = React.useState(false);
   const [feedback, setFeedback] = React.useState<{
@@ -104,16 +106,28 @@ export default function PaginaProdutos() {
       buscarUnidadesMedidasDoBanco(),
       buscarCategoriasProdutoDoBanco(),
       buscarCamposPersonalizadosProduto(),
-    ]).then(([listaProdutos, listaUnidades, listaCategorias, campos]) => {
-      if (!montado) return;
-      if (listaProdutos && listaProdutos.length > 0) setProdutos(listaProdutos);
-      if (listaUnidades && listaUnidades.length > 0) setUnidadesMedidas(listaUnidades);
-      if (listaCategorias && listaCategorias.length > 0) setCategoriasProduto(listaCategorias);
-      if (campos) setCamposDefinicoes(campos);
-    });
+    ])
+      .then(([listaProdutos, listaUnidades, listaCategorias, campos]) => {
+        if (!montado) return;
+        if (listaProdutos) setProdutos(listaProdutos);
+        if (listaUnidades && listaUnidades.length > 0) setUnidadesMedidas(listaUnidades);
+        if (listaCategorias && listaCategorias.length > 0) setCategoriasProduto(listaCategorias);
+        if (campos) setCamposDefinicoes(campos);
+      })
+      .finally(() => {
+        if (montado) setCarregandoProdutos(false);
+      });
     return () => {
       montado = false;
     };
+  }, []);
+
+  React.useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const termo = params.get('busca');
+      if (termo) setBusca(termo);
+    }
   }, []);
 
   const exibirFeedback = (texto: string, tipo: 'sucesso' | 'erro' = 'sucesso') => {
@@ -311,7 +325,7 @@ export default function PaginaProdutos() {
       setModalAberta(false);
     } catch (err) {
       console.error('Erro ao salvar produto:', err);
-      setErroModal('Erro inesperado ao salvar o produto.');
+      setErroModal(err instanceof Error ? err.message : 'Erro inesperado ao salvar o produto.');
     } finally {
       setSalvando(false);
     }
@@ -350,17 +364,26 @@ export default function PaginaProdutos() {
     exibirFeedback(`Produto "${prod.nome}" removido do catálogo.`);
   };
 
-  const produtosFiltrados = produtos.filter(
-    (p) =>
-      p.nome.toLowerCase().includes(busca.toLowerCase()) ||
-      (p.codigo_sku && p.codigo_sku.toLowerCase().includes(busca.toLowerCase())) ||
-      (p.descricao && p.descricao.toLowerCase().includes(busca.toLowerCase()))
-  );
+  const produtosFiltrados = produtos.filter((p) => {
+    const termo = busca.toLowerCase().trim();
+    const matchBusca =
+      !termo ||
+      p.nome.toLowerCase().includes(termo) ||
+      (p.codigo_sku && p.codigo_sku.toLowerCase().includes(termo)) ||
+      (p.descricao && p.descricao.toLowerCase().includes(termo));
+
+    const matchCategoria =
+      categoriaSelecionada === 'todas' ||
+      p.categoria_nome === categoriaSelecionada ||
+      p.categoria_produto === categoriaSelecionada;
+
+    return matchBusca && matchCategoria;
+  });
 
   return (
     <div className="flex h-screen w-full overflow-hidden bg-background">
       <Sidebar />
-      <div className="flex flex-1 flex-col overflow-hidden">
+      <div className="flex flex-1 min-w-0 flex-col overflow-hidden">
         <Topbar onAbrirNovoNegocio={() => { }} />
         <CommandPalette />
 
@@ -381,16 +404,36 @@ export default function PaginaProdutos() {
             </p>
           </div>
 
-          <div className="flex items-center gap-2.5">
-            <div className="relative w-60">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="relative w-56">
               <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
               <Input
                 value={busca}
                 onChange={(e) => setBusca(e.target.value)}
                 placeholder="Buscar por nome ou SKU..."
-                className="pl-8"
+                className="pl-8 h-9 text-xs"
               />
             </div>
+
+            {categoriasProduto.length > 0 && (
+              <select
+                value={categoriaSelecionada}
+                onChange={(e) => setCategoriaSelecionada(e.target.value)}
+                className="h-9 rounded-md border border-input bg-card px-2.5 text-xs text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              >
+                <option value="todas">Todas as Categorias ({produtos.length})</option>
+                {categoriasProduto.map((cat) => {
+                  const qtd = produtos.filter(
+                    (p) => p.categoria_nome === cat.nome || p.categoria_produto === cat.id
+                  ).length;
+                  return (
+                    <option key={cat.id} value={cat.nome}>
+                      {cat.nome} ({qtd})
+                    </option>
+                  );
+                })}
+              </select>
+            )}
 
             <Button
               id="btn-gerenciar-campos-produto"
@@ -398,17 +441,17 @@ export default function PaginaProdutos() {
               variant="outline"
               size="sm"
               onClick={() => setModalCamposAberta(true)}
-              className="gap-1.5 text-xs"
+              className="gap-1.5 text-xs h-9"
             >
               <SlidersHorizontal className="h-3.5 w-3.5 text-emerald-400" />
-              <span>Campos Personalizados ({camposDefinicoes.length})</span>
+              <span>Campos ({camposDefinicoes.length})</span>
             </Button>
 
             <Button
               id="btn-novo-produto"
               onClick={abrirModalNovoProduto}
               size="sm"
-              className="gap-1.5"
+              className="gap-1.5 h-9 bg-emerald-600 hover:bg-emerald-500 text-white"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>Novo Produto</span>
@@ -418,11 +461,10 @@ export default function PaginaProdutos() {
 
         {feedback && (
           <div
-            className={`mx-6 mt-4 flex items-center gap-2 rounded-xl border px-4 py-2.5 text-xs shadow-sm ${
-              feedback.tipo === 'erro'
+            className={`mx-6 mt-4 flex items-center gap-2 rounded-xl border px-4 py-2.5 text-xs shadow-sm ${feedback.tipo === 'erro'
                 ? 'border-rose-500/30 bg-rose-500/10 text-rose-400'
                 : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
-            }`}
+              }`}
           >
             <CheckCircle2 className="h-4 w-4 shrink-0" />
             <span className="font-medium">{feedback.texto}</span>
@@ -431,9 +473,9 @@ export default function PaginaProdutos() {
 
         {/* Tabela de Produtos */}
         <div className="flex-1 overflow-auto p-6">
-          <div className="rounded-lg border border-border bg-card/60 overflow-hidden shadow-sm">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-border bg-muted/30 text-muted-foreground select-none">
+          <div className="min-w-full w-max rounded-lg border border-border bg-card/60 shadow-sm">
+            <table className="w-full min-w-[980px] text-left text-xs">
+              <thead className="border-b border-border bg-muted/30 text-muted-foreground select-none whitespace-nowrap">
                 <tr>
                   <th className="py-2.5 px-4 font-medium">Produto / Imagem</th>
                   <th className="py-2.5 px-4 font-medium">Código SKU</th>
@@ -450,10 +492,8 @@ export default function PaginaProdutos() {
                   produtosFiltrados.map((prod) => {
                     const customEntries = Object.entries(prod.campos_personalizados || {}).filter(
                       ([k, v]) =>
-                        k !== '_imagem_url' &&
-                        k !== '_unidade_medida' &&
+                        !k.startsWith('_') &&
                         k !== 'unidade_medida' &&
-                        k !== '_categoria_produto' &&
                         k !== 'categoria_produto' &&
                         v !== '' &&
                         v !== null &&
@@ -484,6 +524,11 @@ export default function PaginaProdutos() {
                               {prod.descricao && (
                                 <div className="text-[11px] text-muted-foreground line-clamp-1 max-w-md">
                                   {prod.descricao}
+                                </div>
+                              )}
+                              {prod.campos_personalizados?._criado_por_nome && (
+                                <div className="text-[10px] text-muted-foreground/80 mt-0.5">
+                                  Cadastrado por: {prod.campos_personalizados._criado_por_nome}
                                 </div>
                               )}
                             </div>
@@ -585,13 +630,49 @@ export default function PaginaProdutos() {
                       </tr>
                     );
                   })
+                ) : carregandoProdutos ? (
+                  <tr>
+                    <td
+                      colSpan={8}
+                      className="py-12 text-center text-xs text-muted-foreground"
+                    >
+                      <Loader2 className="h-6 w-6 mx-auto animate-spin text-emerald-400 mb-2" />
+                      <p className="font-medium text-foreground">Carregando catálogo de produtos...</p>
+                    </td>
+                  </tr>
                 ) : (
                   <tr>
                     <td
-                      colSpan={7}
+                      colSpan={8}
                       className="py-12 text-center text-xs text-muted-foreground"
                     >
-                      Nenhum produto cadastrado no catálogo.
+                      <Package className="h-8 w-8 mx-auto text-muted-foreground/40 mb-2" />
+                      <p className="font-medium text-foreground">
+                        {busca || categoriaSelecionada !== 'todas'
+                          ? 'Nenhum produto encontrado com os filtros atuais.'
+                          : 'Nenhum produto cadastrado no catálogo.'}
+                      </p>
+                      {busca || categoriaSelecionada !== 'todas' ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setBusca('');
+                            setCategoriaSelecionada('todas');
+                          }}
+                          className="text-xs text-emerald-400 underline hover:text-emerald-300 mt-1 inline-block"
+                        >
+                          Limpar filtros de busca
+                        </button>
+                      ) : (
+                        <Button
+                          size="sm"
+                          onClick={abrirModalNovoProduto}
+                          className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs h-8 gap-1.5 mt-2"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                          <span>Cadastrar Novo Produto</span>
+                        </Button>
+                      )}
                     </td>
                   </tr>
                 )}

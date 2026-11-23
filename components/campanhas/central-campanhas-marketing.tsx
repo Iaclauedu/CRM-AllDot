@@ -548,8 +548,8 @@ export function CentralCampanhasMarketing() {
       {aviso && (
         <div
           className={`flex items-center justify-between rounded-lg border px-4 py-3 text-xs ${aviso.tipo === 'ok'
-              ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-              : 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+            ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+            : 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300'
             }`}
         >
           <div className="flex items-center gap-2">
@@ -1170,8 +1170,8 @@ export function CentralCampanhasMarketing() {
           </div>
 
           <div className="overflow-x-auto rounded-xl border border-border bg-card">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-border bg-muted/50 text-[11px] text-muted-foreground">
+            <table className="w-full min-w-[860px] text-left text-xs">
+              <thead className="border-b border-border bg-muted/50 text-[11px] text-muted-foreground whitespace-nowrap">
                 <tr>
                   <th className="p-3">Campanha</th>
                   <th className="p-3">Segmento</th>
@@ -1238,8 +1238,8 @@ export function CentralCampanhasMarketing() {
               {cliquesRelatorio.length === 0 ? (
                 <p className="text-xs text-muted-foreground">Nenhum clique registrado até o momento.</p>
               ) : (
-                <div className="rounded-lg border border-border overflow-hidden">
-                  <table className="w-full text-xs text-left">
+                <div className="rounded-lg border border-border overflow-x-auto">
+                  <table className="w-full min-w-[600px] text-xs text-left">
                     <thead className="bg-muted/50 text-[11px]">
                       <tr>
                         <th className="p-2">Contato</th>
@@ -1265,8 +1265,8 @@ export function CentralCampanhasMarketing() {
 
             <div>
               <h4 className="text-xs font-semibold mb-2">Destinatários & Status de Entrega ({enviosRelatorio.length})</h4>
-              <div className="rounded-lg border border-border overflow-hidden">
-                <table className="w-full text-xs text-left">
+              <div className="rounded-lg border border-border overflow-x-auto">
+                <table className="w-full min-w-[680px] text-xs text-left">
                   <thead className="bg-muted/50 text-[11px]">
                     <tr>
                       <th className="p-2">Contato</th>

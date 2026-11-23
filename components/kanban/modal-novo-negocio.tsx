@@ -31,7 +31,9 @@ import {
   buscarMembrosDoBanco,
 } from '@/lib/supabase/service';
 import { formatarMoeda } from '@/lib/utils';
-import { Package, Plus, Trash2 } from 'lucide-react';
+import { Package, Plus, Trash2, Search } from 'lucide-react';
+import { ModalCadastrarProdutoRapido } from '@/components/produtos/modal-cadastrar-produto-rapido';
+import { ModalCatalogoProdutosResumido } from '@/components/produtos/modal-catalogo-produtos-resumido';
 
 interface ModalNovoNegocioProps {
   open: boolean;
@@ -103,6 +105,11 @@ export function ModalNovoNegocio({
     { produto_id: string; nome: string; quantidade: number; valor_unitario: number; subtotal: number }[]
   >([]);
 
+  // Estados para cadastro e consulta de produtos pelo vendedor
+  const [modalCadastrarProdutoAberto, setModalCadastrarProdutoAberto] = React.useState(false);
+  const [modalVerCatalogoAberto, setModalVerCatalogoAberto] = React.useState(false);
+  const [buscaProduto, setBuscaProduto] = React.useState('');
+
   // Filtrar contatos pela empresa selecionada
   const contatosDaEmpresa = React.useMemo(
     () => contatos.filter((c) => c.empresa_id === empresaId),
@@ -139,6 +146,21 @@ export function ModalNovoNegocio({
 
   const handleRemoverProduto = (prodId: string) => {
     setProdutosSelecionados(produtosSelecionados.filter((p) => p.produto_id !== prodId));
+  };
+
+  const produtosFiltrados = React.useMemo(() => {
+    const termo = buscaProduto.toLowerCase().trim();
+    if (!termo) return produtosCatalogo.slice(0, 8);
+    return produtosCatalogo.filter(
+      (p) =>
+        p.nome.toLowerCase().includes(termo) ||
+        (p.codigo_sku && p.codigo_sku.toLowerCase().includes(termo))
+    );
+  }, [produtosCatalogo, buscaProduto]);
+
+  const handleProdutoCriadoRapido = (novoProd: Produto) => {
+    setProdutosCatalogo((prev) => [novoProd, ...prev]);
+    handleAdicionarProduto(novoProd);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -289,12 +311,37 @@ export function ModalNovoNegocio({
                 <Package className="h-3.5 w-3.5 text-emerald-400" />
                 Produtos do Catálogo
               </span>
-              <span className="text-[11px] text-muted-foreground">
-                Total:{' '}
-                <strong className="text-emerald-400 font-mono">
-                  {formatarMoeda(valorFinal)}
-                </strong>
-              </span>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setModalCadastrarProdutoAberto(true)}
+                  className="inline-flex items-center gap-1 text-[11px] text-emerald-400 hover:text-emerald-300 font-medium transition-colors"
+                  title="Cadastrar um novo produto diretamente no catálogo"
+                >
+                  <Plus className="h-3 w-3" />
+                  + Novo Produto
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setModalVerCatalogoAberto(true)}
+                  className="inline-flex items-center gap-1 text-[11px] text-indigo-400 hover:text-indigo-300 font-medium transition-colors"
+                  title="Consultar catálogo completo de produtos"
+                >
+                  Ver Catálogo ({produtosCatalogo.length})
+                </button>
+              </div>
+            </div>
+
+            {/* Campo de Busca Rápida de Produtos */}
+            <div className="relative">
+              <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
+              <Input
+                value={buscaProduto}
+                onChange={(e) => setBuscaProduto(e.target.value)}
+                placeholder="Buscar produto por nome ou SKU..."
+                className="pl-8 h-7 text-xs bg-card"
+              />
             </div>
 
             {/* Itens adicionados */}
@@ -324,21 +371,45 @@ export function ModalNovoNegocio({
             )}
 
             {/* Botões de Adicionar Produtos */}
-            <div className="flex flex-wrap gap-1.5">
-              {produtosCatalogo.map((prod) => (
-                <button
-                  key={prod.id}
-                  type="button"
-                  onClick={() => handleAdicionarProduto(prod)}
-                  className="inline-flex items-center gap-1 rounded border border-border bg-card px-2 py-1 text-[11px] text-muted-foreground hover:border-emerald-500/50 hover:text-foreground transition-colors"
-                >
-                  <Plus className="h-3 w-3 text-emerald-400" />
-                  <span>{prod.nome}</span>
-                  <span className="text-emerald-400 font-mono text-[10px]">
-                    ({formatarMoeda(prod.valor)})
-                  </span>
-                </button>
-              ))}
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto pr-1">
+                {produtosFiltrados.length > 0 ? (
+                  produtosFiltrados.map((prod) => (
+                    <button
+                      key={prod.id}
+                      type="button"
+                      onClick={() => handleAdicionarProduto(prod)}
+                      className="inline-flex items-center gap-1 rounded border border-border bg-card px-2 py-1 text-[11px] text-muted-foreground hover:border-emerald-500/50 hover:text-foreground transition-colors"
+                    >
+                      <Plus className="h-3 w-3 text-emerald-400" />
+                      <span>{prod.nome}</span>
+                      <span className="text-emerald-400 font-mono text-[10px]">
+                        ({formatarMoeda(prod.valor)})
+                      </span>
+                    </button>
+                  ))
+                ) : (
+                  <div className="text-[11px] text-muted-foreground py-1">
+                    Nenhum produto encontrado.{' '}
+                    <button
+                      type="button"
+                      onClick={() => setModalCadastrarProdutoAberto(true)}
+                      className="text-emerald-400 underline font-medium hover:text-emerald-300"
+                    >
+                      Cadastrar &quot;{buscaProduto}&quot; agora?
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {produtosSelecionados.length > 0 && (
+                <div className="text-right text-[11px] text-muted-foreground pt-1 border-t border-border/40">
+                  Total de Itens:{' '}
+                  <strong className="text-emerald-400 font-mono">
+                    {formatarMoeda(valorFinal)}
+                  </strong>
+                </div>
+              )}
             </div>
 
             {produtosSelecionados.length === 0 && (
@@ -380,6 +451,20 @@ export function ModalNovoNegocio({
           <Button type="submit">Criar Negócio</Button>
         </DialogFooter>
       </form>
+
+      <ModalCadastrarProdutoRapido
+        open={modalCadastrarProdutoAberto}
+        onOpenChange={setModalCadastrarProdutoAberto}
+        onProdutoCriado={handleProdutoCriadoRapido}
+      />
+
+      <ModalCatalogoProdutosResumido
+        open={modalVerCatalogoAberto}
+        onOpenChange={setModalVerCatalogoAberto}
+        onSelecionarProduto={(prod) => {
+          handleAdicionarProduto(prod);
+        }}
+      />
     </Dialog>
   );
 }

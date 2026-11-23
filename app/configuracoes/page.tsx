@@ -477,11 +477,12 @@ export default function PaginaConfiguracoes() {
   return (
     <div className="flex h-screen w-full overflow-hidden bg-background">
       <Sidebar />
-      <div className="flex flex-1 flex-col overflow-hidden">
+      <div className="flex flex-1 min-w-0 flex-col overflow-hidden">
         <Topbar />
         <CommandPalette />
 
-        <div className="flex-1 overflow-y-auto p-8 max-w-5xl space-y-6">
+        <div className="flex-1 overflow-auto p-6 sm:p-8">
+          <div className="max-w-5xl space-y-6 min-w-0">
           {mensagemSucesso && (
             <div className="flex items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-xs text-emerald-800 shadow-md animate-in fade-in slide-in-from-top-2">
               <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
@@ -507,7 +508,7 @@ export default function PaginaConfiguracoes() {
               id="tab-branding"
               type="button"
               onClick={() => setAbaAtiva('branding')}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all select-none ${abaAtiva === 'branding'
+              className={`shrink-0 whitespace-nowrap flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all select-none ${abaAtiva === 'branding'
                   ? 'bg-primary text-primary-foreground shadow-sm'
                   : 'text-muted-foreground hover:text-foreground hover:bg-secondary/60'
                 }`}
@@ -523,7 +524,7 @@ export default function PaginaConfiguracoes() {
               id="tab-funil"
               type="button"
               onClick={() => setAbaAtiva('funil')}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all select-none ${abaAtiva === 'funil'
+              className={`shrink-0 whitespace-nowrap flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all select-none ${abaAtiva === 'funil'
                   ? 'bg-primary text-primary-foreground shadow-sm'
                   : 'text-muted-foreground hover:text-foreground hover:bg-secondary/60'
                 }`}
@@ -536,7 +537,7 @@ export default function PaginaConfiguracoes() {
               id="tab-workspace"
               type="button"
               onClick={() => setAbaAtiva('workspace')}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all select-none ${abaAtiva === 'workspace'
+              className={`shrink-0 whitespace-nowrap flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all select-none ${abaAtiva === 'workspace'
                   ? 'bg-primary text-primary-foreground shadow-sm'
                   : 'text-muted-foreground hover:text-foreground hover:bg-secondary/60'
                 }`}
@@ -549,7 +550,7 @@ export default function PaginaConfiguracoes() {
               id="tab-landing-page"
               type="button"
               onClick={() => setAbaAtiva('landing_page')}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all select-none ${abaAtiva === 'landing_page'
+              className={`shrink-0 whitespace-nowrap flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all select-none ${abaAtiva === 'landing_page'
                   ? 'bg-primary text-primary-foreground shadow-sm'
                   : 'text-muted-foreground hover:text-foreground hover:bg-secondary/60'
                 }`}
@@ -562,7 +563,7 @@ export default function PaginaConfiguracoes() {
               id="tab-automacoes-email"
               type="button"
               onClick={() => setAbaAtiva('automacoes_email')}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all select-none ${abaAtiva === 'automacoes_email'
+              className={`shrink-0 whitespace-nowrap flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all select-none ${abaAtiva === 'automacoes_email'
                   ? 'bg-primary text-primary-foreground shadow-sm'
                   : 'text-muted-foreground hover:text-foreground hover:bg-secondary/60'
                 }`}
@@ -1099,6 +1100,7 @@ export default function PaginaConfiguracoes() {
               </div>
             </div>
           )}
+          </div>
         </div>
       </div>
 

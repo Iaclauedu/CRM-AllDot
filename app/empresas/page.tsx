@@ -115,12 +115,12 @@ export default function PaginaEmpresas() {
   return (
     <div className="flex h-screen w-full overflow-hidden bg-background">
       <Sidebar />
-      <div className="flex flex-1 flex-col overflow-hidden">
+      <div className="flex flex-1 min-w-0 flex-col overflow-hidden">
         <Topbar onAbrirNovoNegocio={() => {}} />
         <CommandPalette />
 
         {/* Header do Módulo */}
-        <div className="flex items-center justify-between border-b border-border bg-card/40 px-6 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-card/40 px-6 py-4">
           <div>
             <div className="flex items-center gap-2">
               <Building2 className="h-5 w-5 text-amber-400" />
@@ -136,7 +136,7 @@ export default function PaginaEmpresas() {
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <div className="relative w-72">
               <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
               <Input
@@ -162,9 +162,9 @@ export default function PaginaEmpresas() {
 
         {/* Tabela de Alta Densidade */}
         <div className="flex-1 overflow-auto p-6">
-          <div className="rounded-lg border border-border bg-card/60 overflow-hidden shadow-sm">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-border bg-muted/30 text-muted-foreground select-none">
+          <div className="min-w-full w-max rounded-lg border border-border bg-card/60 shadow-sm">
+            <table className="w-full min-w-[1150px] text-left text-xs">
+              <thead className="border-b border-border bg-muted/30 text-muted-foreground select-none whitespace-nowrap">
                 <tr>
                   <th className="py-2.5 px-4 font-medium">Tipo</th>
                   <th className="py-2.5 px-4 font-medium">Razão Social / Nome Completo</th>

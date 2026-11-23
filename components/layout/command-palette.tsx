@@ -18,15 +18,18 @@ import {
   DADOS_CONTATOS,
   DADOS_EMPRESAS,
   DADOS_ORGANIZACAO,
+  DADOS_PRODUTOS,
   type Negocio,
   type Contato,
   type Empresa,
+  type Produto,
 } from '@/lib/mock-data';
 import {
   buscarNegociosDoBanco,
   buscarContatosDoBanco,
   buscarEmpresasDoBanco,
   buscarOrganizacaoDoBanco,
+  buscarProdutosDoBanco,
 } from '@/lib/supabase/service';
 import { formatarMoeda, obterCodigoNegocio } from '@/lib/utils';
 
@@ -36,6 +39,7 @@ export function CommandPalette() {
   const [negocios, setNegocios] = React.useState<Negocio[]>(DADOS_NEGOCIOS);
   const [contatos, setContatos] = React.useState<Contato[]>(DADOS_CONTATOS);
   const [empresas, setEmpresas] = React.useState<Empresa[]>(DADOS_EMPRESAS);
+  const [produtos, setProdutos] = React.useState<Produto[]>(DADOS_PRODUTOS);
   const [nomeOrg, setNomeOrg] = React.useState(DADOS_ORGANIZACAO.nome);
   const router = useRouter();
 
@@ -48,12 +52,14 @@ export function CommandPalette() {
       buscarContatosDoBanco(),
       buscarEmpresasDoBanco(),
       buscarOrganizacaoDoBanco(),
-    ]).then(([negociosDb, contatosDb, empresasDb, orgDb]) => {
+      buscarProdutosDoBanco(),
+    ]).then(([negociosDb, contatosDb, empresasDb, orgDb, produtosDb]) => {
       if (!ativo) return;
       if (negociosDb?.length) setNegocios(negociosDb);
       if (contatosDb?.length) setContatos(contatosDb);
       if (empresasDb?.length) setEmpresas(empresasDb);
       if (orgDb?.nome) setNomeOrg(orgDb.nome);
+      if (produtosDb?.length) setProdutos(produtosDb);
     });
     return () => {
       ativo = false;
@@ -103,6 +109,15 @@ export function CommandPalette() {
       e.nome.toLowerCase().includes(termoLower) ||
       e.cnpj.includes(termoLower)
   ).slice(0, 3);
+
+  const produtosFiltrados = produtos
+    .filter((p) => {
+      const nomeMatch = p.nome.toLowerCase().includes(termoLower);
+      const skuMatch = p.codigo_sku && p.codigo_sku.toLowerCase().includes(termoLower);
+      const descMatch = p.descricao && p.descricao.toLowerCase().includes(termoLower);
+      return Boolean(nomeMatch || skuMatch || descMatch);
+    })
+    .slice(0, 4);
 
   const navegarPara = (url: string) => {
     setAberto(false);
@@ -179,6 +194,16 @@ export function CommandPalette() {
                   <span>Carteira de Empresas</span>
                 </div>
                 <span className="text-[11px] text-muted-foreground">Ir</span>
+              </button>
+              <button
+                onClick={() => navegarPara('/produtos')}
+                className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs text-foreground/90 hover:bg-accent hover:text-accent-foreground transition-colors"
+              >
+                <div className="flex items-center gap-2">
+                  <Package className="h-4 w-4 text-emerald-400" />
+                  <span>Catálogo de Produtos</span>
+                </div>
+                <span className="text-[11px] text-muted-foreground font-mono">{produtos.length} itens</span>
               </button>
             </div>
           )}
@@ -262,10 +287,49 @@ export function CommandPalette() {
             </div>
           )}
 
+          {/* Produtos Encontrados no Catálogo */}
+          {produtosFiltrados.length > 0 && (
+            <div className="space-y-1">
+              <div className="flex items-center justify-between px-2">
+                <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground/70">
+                  Produtos / Itens do Catálogo ({produtosFiltrados.length})
+                </p>
+                <button
+                  type="button"
+                  onClick={() => navegarPara('/produtos')}
+                  className="text-[10px] text-emerald-400 hover:underline"
+                >
+                  Ver Catálogo ({produtos.length})
+                </button>
+              </div>
+              {produtosFiltrados.map((p) => (
+                <button
+                  key={p.id}
+                  onClick={() => navegarPara('/produtos')}
+                  className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs text-foreground/90 hover:bg-accent hover:text-accent-foreground transition-colors group"
+                >
+                  <div className="flex items-center gap-2 truncate">
+                    <Package className="h-4 w-4 text-emerald-400 shrink-0" />
+                    <div className="text-left truncate">
+                      <div className="font-medium text-foreground truncate">{p.nome}</div>
+                      <div className="text-[11px] text-muted-foreground font-mono">
+                        {p.codigo_sku ? `${p.codigo_sku} • ` : ''}{p.categoria_nome || 'Produto'} • {p.unidade_medida || 'Unidade'}
+                      </div>
+                    </div>
+                  </div>
+                  <span className="text-xs font-semibold text-emerald-400 shrink-0 ml-3 font-mono">
+                    {formatarMoeda(p.valor)}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+
           {termo &&
             negociosFiltrados.length === 0 &&
             contatosFiltrados.length === 0 &&
-            empresasFiltradas.length === 0 && (
+            empresasFiltradas.length === 0 &&
+            produtosFiltrados.length === 0 && (
               <div className="py-8 text-center text-xs text-muted-foreground">
                 Nenhum resultado encontrado para &quot;{termo}&quot;.
               </div>
