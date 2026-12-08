@@ -193,6 +193,63 @@ export function KanbanBoard({
   const [negocio360, setNegocio360] = React.useState<Negocio | null>(null);
   const [abaInicial360, setAbaInicial360] = React.useState<'nota' | 'tarefa' | 'log'>('nota');
 
+  const notificarNegociosAtualizados = React.useCallback(() => {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('negocios-atualizados'));
+    }
+  }, []);
+
+  const recarregarNegociosSilencioso = React.useCallback(async () => {
+    try {
+      const lista = await buscarNegociosDoBanco();
+      if (!Array.isArray(lista)) return;
+      setNegocios(lista);
+
+      const tagAtiva =
+        typeof document !== 'undefined'
+          ? document.activeElement?.tagName?.toLowerCase()
+          : '';
+      const editandoInput =
+        tagAtiva === 'input' || tagAtiva === 'textarea' || tagAtiva === 'select';
+
+      if (!editandoInput) {
+        setNegocio360((prev) => {
+          if (!prev) return null;
+          return lista.find((item) => item.id === prev.id) || prev;
+        });
+      }
+    } catch {
+      // ignore background refresh failures
+    }
+  }, []);
+
+  React.useEffect(() => {
+    const handleFocusOuVisibilidade = () => {
+      if (document.visibilityState === 'visible') {
+        recarregarNegociosSilencioso();
+      }
+    };
+
+    window.addEventListener('focus', handleFocusOuVisibilidade);
+    document.addEventListener('visibilitychange', handleFocusOuVisibilidade);
+
+    const intervalId = window.setInterval(() => {
+      if (
+        document.visibilityState === 'visible' &&
+        !activeNegocio &&
+        !activeColuna
+      ) {
+        recarregarNegociosSilencioso();
+      }
+    }, 15000);
+
+    return () => {
+      window.removeEventListener('focus', handleFocusOuVisibilidade);
+      document.removeEventListener('visibilitychange', handleFocusOuVisibilidade);
+      window.clearInterval(intervalId);
+    };
+  }, [recarregarNegociosSilencioso, activeNegocio, activeColuna]);
+
   // Filtros rápidos em pílulas (Pill Filters do RD Station)
   const [busca, setBusca] = React.useState('');
   const [filtroResponsavel, setFiltroResponsavel] = React.useState('todos');
@@ -321,7 +378,9 @@ export function KanbanBoard({
     if (!negocioAtual) return;
 
     if (overId === 'zone-ganho') {
-      salvarMovimentacaoEtapaBanco(negocioId, negocioAtual.etapa_id, 'ganho');
+      salvarMovimentacaoEtapaBanco(negocioId, negocioAtual.etapa_id, 'ganho').then(() =>
+        notificarNegociosAtualizados()
+      );
       setNegocios((prev) =>
         prev.map((n) =>
           n.id === negocioId
@@ -329,6 +388,7 @@ export function KanbanBoard({
             : n
         )
       );
+      notificarNegociosAtualizados();
       setMensagemSucesso(`Parabéns! "${negocioAtual.titulo}" marcado como GANHO! 🎉`);
       setTimeout(() => setMensagemSucesso(null), 4000);
       return;
@@ -340,8 +400,9 @@ export function KanbanBoard({
     }
 
     if (overId === 'zone-excluir') {
-      excluirNegocioDoBanco(negocioId);
+      excluirNegocioDoBanco(negocioId).then(() => notificarNegociosAtualizados());
       setNegocios((prev) => prev.filter((n) => n.id !== negocioId));
+      notificarNegociosAtualizados();
       setMensagemSucesso(`Negócio "${negocioAtual.titulo}" excluído definitivamente.`);
       setTimeout(() => setMensagemSucesso(null), 3000);
       return;
@@ -378,7 +439,9 @@ export function KanbanBoard({
   const handleConfirmarPerda = (negocioId: string, motivo: string) => {
     const negocio = negocios.find((n) => n.id === negocioId);
     if (negocio) {
-      salvarMovimentacaoEtapaBanco(negocioId, negocio.etapa_id, 'perdido', motivo);
+      salvarMovimentacaoEtapaBanco(negocioId, negocio.etapa_id, 'perdido', motivo).then(() =>
+        notificarNegociosAtualizados()
+      );
     }
     setNegocios((prev) =>
       prev.map((n) =>
@@ -392,6 +455,7 @@ export function KanbanBoard({
           : n
       )
     );
+    notificarNegociosAtualizados();
     setMensagemSucesso(`Negócio marcado como PERDIDO com motivo registrado.`);
     setTimeout(() => setMensagemSucesso(null), 3500);
   };
@@ -399,6 +463,7 @@ export function KanbanBoard({
   const handleSalvarNovoNegocio = async (novo: Partial<Negocio>) => {
     const criado = await criarNegocioNoBanco(novo);
     setNegocios((prev) => [criado, ...prev]);
+    notificarNegociosAtualizados();
     setMensagemSucesso(`Negócio "${criado.titulo}" cadastrado com sucesso!`);
     setTimeout(() => setMensagemSucesso(null), 3500);
   };
@@ -803,9 +868,17 @@ export function KanbanBoard({
             prev.map((n) => (n.id === id ? { ...n, ...campos } : n))
           );
           setNegocio360((prev) => (prev && prev.id === id ? { ...prev, ...campos } : prev));
-          atualizarPropriedadesNegocioBanco(id, campos);
+          atualizarPropriedadesNegocioBanco(id, campos).then(() => {
+            notificarNegociosAtualizados();
+          });
         }}
         onMarcarGanho={(id) => {
+          const alvo = negocios.find((n) => n.id === id);
+          salvarMovimentacaoEtapaBanco(
+            id,
+            alvo?.etapa_id || etapas[0]?.id || '',
+            'ganho'
+          ).then(() => notificarNegociosAtualizados());
           setNegocios((prev) =>
             prev.map((n) =>
               n.id === id
@@ -813,6 +886,7 @@ export function KanbanBoard({
                 : n
             )
           );
+          notificarNegociosAtualizados();
           setNegocio360(null);
           setMensagemSucesso('Negócio marcado como GANHO com sucesso! 🎉');
           setTimeout(() => setMensagemSucesso(null), 3500);
@@ -822,8 +896,9 @@ export function KanbanBoard({
           setNegocioParaPerda(n);
         }}
         onExcluirNegocio={(id) => {
-          excluirNegocioDoBanco(id);
+          excluirNegocioDoBanco(id).then(() => notificarNegociosAtualizados());
           setNegocios((prev) => prev.filter((n) => n.id !== id));
+          notificarNegociosAtualizados();
           setNegocio360(null);
           setMensagemSucesso('Negócio excluído com sucesso.');
           setTimeout(() => setMensagemSucesso(null), 3500);

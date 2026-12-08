@@ -390,6 +390,20 @@ export async function salvarBrandingNoBanco(brandingConfig: Record<string, any>)
 // ==============================================================================
 
 export async function buscarFunisDoBanco(): Promise<Funil[]> {
+  if (typeof window !== 'undefined') {
+    try {
+      const res = await fetch('/api/negocios?somente=funis', { cache: 'no-store' });
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.sucesso && Array.isArray(json.funis) && json.funis.length > 0) {
+          return json.funis;
+        }
+      }
+    } catch (err) {
+      console.warn('Erro ao buscar funis via API /api/negocios:', err);
+    }
+  }
+
   try {
     const supabaseAnon = criarClienteAnonStateless();
     let { data, error } = await supabaseAnon
@@ -538,6 +552,23 @@ export async function atualizarFunilNoBanco(
 }
 
 export async function buscarEtapasDoBanco(funilId?: string): Promise<EtapaFunil[]> {
+  if (typeof window !== 'undefined') {
+    try {
+      const url = funilId
+        ? `/api/negocios?somente=etapas&funilId=${encodeURIComponent(funilId)}`
+        : '/api/negocios?somente=etapas';
+      const res = await fetch(url, { cache: 'no-store' });
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.sucesso && Array.isArray(json.etapas) && json.etapas.length > 0) {
+          return json.etapas;
+        }
+      }
+    } catch (err) {
+      console.warn('Erro ao buscar etapas via API /api/negocios:', err);
+    }
+  }
+
   try {
     const supabaseAnon = criarClienteAnonStateless();
     let queryAnon = supabaseAnon
@@ -716,6 +747,20 @@ export async function removerEtapaDoFunilBanco(
 }
 
 export async function buscarNegociosDoBanco(): Promise<Negocio[]> {
+  if (typeof window !== 'undefined') {
+    try {
+      const res = await fetch('/api/negocios', { cache: 'no-store' });
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.sucesso && Array.isArray(json.negocios)) {
+          return json.negocios;
+        }
+      }
+    } catch (err) {
+      console.warn('Erro ao buscar negócios via API /api/negocios:', err);
+    }
+  }
+
   const selectQuery = `
     *,
     empresa:empresas(nome),
@@ -732,7 +777,7 @@ export async function buscarNegociosDoBanco(): Promise<Negocio[]> {
   `;
 
   try {
-    const supabase = createClient() as any;
+    const supabase = (criarClienteServidorPrivilegiado() || createClient()) as any;
     let { data, error } = await supabase
       .from('negocios')
       .select(selectQuery)
@@ -1379,8 +1424,26 @@ export async function atualizarPropriedadesNegocioBanco(
   negocioId: string,
   campos: Partial<Negocio>
 ) {
+  if (typeof window !== 'undefined') {
+    try {
+      const res = await fetch('/api/negocios', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: negocioId, campos }),
+      });
+      if (res.ok) {
+        const json = await res.json().catch(() => null);
+        return (json?.negocio as Negocio) || null;
+      }
+      const errJson = await res.json().catch(() => null);
+      console.warn('Erro ao atualizar negócio via API /api/negocios:', errJson?.erro || res.status);
+    } catch (err) {
+      console.error('Erro de rede ao atualizar negócio via API:', err);
+    }
+  }
+
   try {
-    const supabase = createClient() as any;
+    const supabase = (criarClienteServidorPrivilegiado() || createClient()) as any;
     const updateData: any = {
       atualizado_em: new Date().toISOString(),
     };
@@ -1410,6 +1473,7 @@ export async function atualizarPropriedadesNegocioBanco(
   } catch (err) {
     console.error('Erro ao atualizar negócio no Supabase:', err);
   }
+  return null;
 }
 
 export async function salvarMovimentacaoEtapaBanco(
@@ -1419,26 +1483,43 @@ export async function salvarMovimentacaoEtapaBanco(
   motivoPerda?: string
 ) {
   try {
-    const supabase = createClient() as any;
+    const agoraIso = new Date().toISOString();
     const updateData: any = {
       etapa_id: etapaId,
       status: status,
-      ultima_atividade_em: new Date().toISOString(),
-      atualizado_em: new Date().toISOString(),
+      ultima_atividade_em: agoraIso,
+      atualizado_em: agoraIso,
     };
     if (motivoPerda) {
       updateData.motivo_perda = motivoPerda;
     }
 
-    const { data, error } = await supabase
-      .from('negocios')
-      .update(updateData)
-      .eq('id', negocioId)
-      .select();
+    let atualizadoViaApi = false;
+    if (typeof window !== 'undefined') {
+      try {
+        const res = await fetch('/api/negocios', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: negocioId, campos: updateData }),
+        });
+        atualizadoViaApi = res.ok;
+      } catch (err) {
+        console.warn('Erro ao salvar movimentação via API /api/negocios:', err);
+      }
+    }
 
-    if (error || !data || data.length === 0) {
-      const supabaseAnon = criarClienteAnonStateless();
-      await supabaseAnon.from('negocios').update(updateData).eq('id', negocioId);
+    if (!atualizadoViaApi) {
+      const supabase = (criarClienteServidorPrivilegiado() || createClient()) as any;
+      const { data, error } = await supabase
+        .from('negocios')
+        .update(updateData)
+        .eq('id', negocioId)
+        .select();
+
+      if (error || !data || data.length === 0) {
+        const supabaseAnon = criarClienteAnonStateless();
+        await supabaseAnon.from('negocios').update(updateData).eq('id', negocioId);
+      }
     }
 
     // Se o negócio foi marcado como GANHO ou PERDIDO, interrompe imediatamente a régua programada conforme política das regras
@@ -1464,6 +1545,30 @@ export async function salvarMovimentacaoEtapaBanco(
 }
 
 export async function criarNegocioNoBanco(novo: Partial<Negocio>): Promise<Negocio> {
+  if (typeof window !== 'undefined') {
+    try {
+      const res = await fetch('/api/negocios', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(novo),
+      });
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.negocio) {
+        const criado = json.negocio as Negocio;
+        executarAutomacoesPorEvento({
+          negocioId: criado.id,
+          negocioObjeto: criado,
+          etapaDestinoId: criado.etapa_id,
+          funilId: criado.funil_id,
+          gatilhoPrincipal: 'novo_negocio',
+        }).catch((e) => console.warn('Aviso ao disparar automação em novo negócio:', e));
+        return criado;
+      }
+    } catch (err) {
+      console.warn('Erro ao criar negócio via API /api/negocios:', err);
+    }
+  }
+
   let proximoCodigo = novo.codigo || novo.campos_personalizados?.codigo || '';
 
   if (!proximoCodigo && typeof window !== 'undefined') {

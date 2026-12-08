@@ -320,6 +320,9 @@ export interface Negocio {
   descadastrado_email?: boolean;
   campos_personalizados?: Record<string, any>;
   atividades?: Atividade[];
+  atividades_count?: number;
+  atividades_pendentes?: number;
+  status_atividade?: 'atrasada' | 'hoje' | 'futura' | 'sem_atividade';
   produtos?: {
     produto_id: string;
     nome: string;

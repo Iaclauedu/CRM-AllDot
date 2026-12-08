@@ -45,17 +45,21 @@ export function Topbar({ onAbrirNovoNegocio, nomeFunil }: TopbarProps) {
   const [negocios, setNegocios] = React.useState<Negocio[]>(DADOS_NEGOCIOS);
 
   React.useEffect(() => {
+    const carregarNegociosTopbar = () => {
+      buscarNegociosDoBanco().then((lista) => {
+        if (Array.isArray(lista)) {
+          setNegocios(lista);
+        }
+      });
+    };
+
     buscarOrganizacaoDoBanco().then((org) => {
       if (org?.nome) {
         setNomeOrganizacao(org.nome);
       }
     });
 
-    buscarNegociosDoBanco().then((lista) => {
-      if (lista && lista.length > 0) {
-        setNegocios(lista);
-      }
-    });
+    carregarNegociosTopbar();
 
     const handleOrgUpdated = (e: Event) => {
       const customEvent = e as CustomEvent;
@@ -65,7 +69,13 @@ export function Topbar({ onAbrirNovoNegocio, nomeFunil }: TopbarProps) {
     };
 
     window.addEventListener('workspace-organizacao-atualizada', handleOrgUpdated);
-    return () => window.removeEventListener('workspace-organizacao-atualizada', handleOrgUpdated);
+    window.addEventListener('negocios-atualizados', carregarNegociosTopbar);
+    window.addEventListener('focus', carregarNegociosTopbar);
+    return () => {
+      window.removeEventListener('workspace-organizacao-atualizada', handleOrgUpdated);
+      window.removeEventListener('negocios-atualizados', carregarNegociosTopbar);
+      window.removeEventListener('focus', carregarNegociosTopbar);
+    };
   }, []);
 
   const dispararCommandPalette = () => {
