@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import {
   Kanban,
   CheckSquare,
+  FileSpreadsheet,
   Users,
   Building2,
   Package,
@@ -99,13 +100,14 @@ export function Sidebar() {
     () => [
       { titulo: 'Pipeline de Vendas', href: '/', icone: Kanban, atalho: '1' },
       { titulo: 'Central de Tarefas', href: '/tarefas', icone: CheckSquare, atalho: '2' },
-      { titulo: 'Base de Contatos', href: '/contatos', icone: Users, atalho: '3' },
-      { titulo: 'Carteira de Empresas', href: '/empresas', icone: Building2, atalho: '4' },
-      { titulo: 'Catálogo de Produtos', href: '/produtos', icone: Package, atalho: '5' },
-      { titulo: 'Analytics & Forecast', href: '/dashboard', icone: BarChart3, atalho: '6' },
-      { titulo: 'Automação de E-mails', href: '/automacoes', icone: Mail, atalho: '7' },
-      { titulo: 'Campanhas de E-mail', href: '/campanhas', icone: Megaphone, atalho: '8' },
-      { titulo: 'Configurações', href: '/configuracoes', icone: Settings, atalho: '9' },
+      { titulo: 'Propostas Comerciais', href: '/propostas', icone: FileSpreadsheet, atalho: '3' },
+      { titulo: 'Base de Contatos', href: '/contatos', icone: Users, atalho: '4' },
+      { titulo: 'Carteira de Empresas', href: '/empresas', icone: Building2, atalho: '5' },
+      { titulo: 'Catálogo de Produtos', href: '/produtos', icone: Package, atalho: '6' },
+      { titulo: 'Analytics & Forecast', href: '/dashboard', icone: BarChart3, atalho: '7' },
+      { titulo: 'Automação de E-mails', href: '/automacoes', icone: Mail, atalho: '8' },
+      { titulo: 'Campanhas de E-mail', href: '/campanhas', icone: Megaphone, atalho: '9' },
+      { titulo: 'Configurações', href: '/configuracoes', icone: Settings, atalho: '0' },
     ],
     []
   );

@@ -14,6 +14,7 @@ import {
   Loader2,
   CheckCircle2,
   AlertCircle,
+  FileSpreadsheet,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -22,6 +23,7 @@ import { Sidebar } from '@/components/layout/sidebar';
 import { Topbar } from '@/components/layout/topbar';
 import { CommandPalette } from '@/components/layout/command-palette';
 import { ModalCriarContato } from '@/components/contatos/modal-criar-contato';
+import { ModalHistoricoCliente } from '@/components/propostas/modal-historico-cliente';
 import {
   type Contato,
   type Membro,
@@ -42,6 +44,7 @@ export default function PaginaContatos() {
   const [busca, setBusca] = React.useState('');
   const [modalAberta, setModalAberta] = React.useState(false);
   const [contatoEditando, setContatoEditando] = React.useState<Contato | null>(null);
+  const [contatoPropostas, setContatoPropostas] = React.useState<Contato | null>(null);
   const [excluindoId, setExcluindoId] = React.useState<string | null>(null);
   const [copiadoId, setCopiadoId] = React.useState<string | null>(null);
   const [feedback, setFeedback] = React.useState<{
@@ -332,6 +335,15 @@ export default function PaginaContatos() {
                           <div className="inline-flex items-center gap-1">
                             <button
                               type="button"
+                              onClick={() => setContatoPropostas(contato)}
+                              disabled={excluindoAtual}
+                              className="rounded p-1.5 text-muted-foreground hover:bg-emerald-500/10 hover:text-emerald-400 transition-colors disabled:opacity-50"
+                              title="Histórico de propostas"
+                            >
+                              <FileSpreadsheet className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => abrirModalEditarContato(contato)}
                               disabled={excluindoAtual}
                               className="rounded p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground transition-colors disabled:opacity-50"
@@ -415,6 +427,15 @@ export default function PaginaContatos() {
           }}
           onSalvar={handleSalvarContato}
           contatoEditando={contatoEditando}
+        />
+
+        <ModalHistoricoCliente
+          open={Boolean(contatoPropostas)}
+          onOpenChange={(aberto) => {
+            if (!aberto) setContatoPropostas(null);
+          }}
+          tituloContexto={contatoPropostas?.nome || 'Contato'}
+          contatoId={contatoPropostas?.id}
         />
       </div>
     </div>

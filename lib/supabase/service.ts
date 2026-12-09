@@ -46,6 +46,9 @@ import {
   type CampanhaMarketing,
   type CampanhaEnvio,
   type CampanhaClique,
+  type PropostaComercial,
+  type PropostaSnapshot,
+  type StatusProposta,
 } from '@/lib/mock-data';
 
 const ORG_PADRAO_ID = 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa';
@@ -5942,6 +5945,163 @@ export async function registrarDescadastroPorToken(
   await recalcularMetricasCampanhaNoBanco(envio.campanha_id);
   return { email: envio.destinatario_email, sucesso: true };
 }
+
+// ============================================================================
+// PROPOSTAS COMERCIAIS (SNAPSHOT IMUTÁVEL + VERSIONAMENTO)
+// ============================================================================
+
+export async function buscarPropostasDoBanco(filtros?: {
+  negocio_id?: string;
+  empresa_id?: string;
+  contato_id?: string;
+  status?: string;
+  responsavel_id?: string;
+  apenas_atuais?: boolean;
+  busca?: string;
+}): Promise<PropostaComercial[]> {
+  try {
+    const params = new URLSearchParams();
+    if (filtros?.negocio_id) params.set('negocio_id', filtros.negocio_id);
+    if (filtros?.empresa_id) params.set('empresa_id', filtros.empresa_id);
+    if (filtros?.contato_id) params.set('contato_id', filtros.contato_id);
+    if (filtros?.status && filtros.status !== 'todos') params.set('status', filtros.status);
+    if (filtros?.responsavel_id && filtros.responsavel_id !== 'todos') {
+      params.set('responsavel_id', filtros.responsavel_id);
+    }
+    if (filtros?.apenas_atuais) params.set('apenas_atuais', '1');
+    if (filtros?.busca) params.set('busca', filtros.busca);
+
+    const qs = params.toString();
+    const res = await fetch(`/api/propostas${qs ? `?${qs}` : ''}`, {
+      method: 'GET',
+      cache: 'no-store',
+    });
+
+    if (!res.ok) return [];
+    const data = await res.json();
+    return Array.isArray(data?.propostas) ? data.propostas : [];
+  } catch (err) {
+    console.warn('Erro ao buscar propostas:', err);
+    return [];
+  }
+}
+
+export async function salvarPropostaNoBanco(payload: {
+  negocio_id: string;
+  empresa_id?: string | null;
+  contato_id?: string | null;
+  numero_proposta: string;
+  status?: StatusProposta;
+  dados_snapshot: PropostaSnapshot;
+}): Promise<{ proposta: PropostaComercial; atividade?: Atividade | null }> {
+  const res = await fetch('/api/propostas', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data?.proposta) {
+    throw new Error(data?.erro || 'Não foi possível salvar a proposta comercial.');
+  }
+
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('propostas-atualizadas'));
+  }
+
+  return {
+    proposta: data.proposta as PropostaComercial,
+    atividade: (data.atividade as Atividade | null) || null,
+  };
+}
+
+export async function atualizarStatusPropostaNoBanco(
+  id: string,
+  status: StatusProposta,
+  negocio_id?: string | null
+): Promise<PropostaComercial> {
+  const res = await fetch('/api/propostas', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id, status, negocio_id }),
+  });
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data?.proposta) {
+    throw new Error(data?.erro || 'Não foi possível atualizar o status da proposta.');
+  }
+
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('propostas-atualizadas'));
+  }
+
+  return data.proposta as PropostaComercial;
+}
+
+export async function exportarPropostaWordDoSnapshot(
+  snapshot: PropostaSnapshot,
+  versao?: number
+): Promise<void> {
+  const formatarMoedaBr = (val: number) =>
+    new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(
+      Number(val) || 0
+    );
+
+  const payload = {
+    numeroCard: snapshot.numeroCard || '#1001',
+    data: snapshot.data || new Date().toLocaleDateString('pt-BR'),
+    vendedor: snapshot.vendedor || 'Equipe Comercial',
+    empresaNome: snapshot.empresaNome || 'Cliente BrinDay',
+    empresaDoc: snapshot.empresaDoc || 'Não informado',
+    empresaEndereco: snapshot.empresaEndereco || 'São Paulo - SP',
+    contatoNome: snapshot.contatoNome || 'A/C Departamento de Compras',
+    contatoTelefone: snapshot.contatoTelefone || '',
+    contatoEmail: snapshot.contatoEmail || '',
+    subtotal: formatarMoedaBr(snapshot.subtotal),
+    frete:
+      snapshot.freteValor > 0
+        ? `${formatarMoedaBr(snapshot.freteValor)} (${snapshot.tipoFrete})`
+        : snapshot.tipoFrete,
+    total: formatarMoedaBr(snapshot.totalGeral),
+    pagamento: snapshot.formaPagamento,
+    prazoEntrega: snapshot.prazoEntrega,
+    validade: snapshot.validadeProposta,
+    faturamento: snapshot.faturamento,
+    observacoes: snapshot.observacoes,
+    produtos: (snapshot.produtos || []).map((p) => ({
+      codigo: p.codigo,
+      nome: p.nome,
+      descricao: p.descricao,
+      quantidade: p.quantidade,
+      valorUnitario: formatarMoedaBr(p.valorUnitario),
+      subtotal: formatarMoedaBr(p.quantidade * p.valorUnitario),
+      imagemUrl: p.imagemUrl,
+    })),
+  };
+
+  const res = await fetch('/api/proposta/exportar-docx', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+
+  if (!res.ok) {
+    throw new Error('Falha ao gerar o arquivo Word.');
+  }
+
+  const blob = await res.blob();
+  const url = window.URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  const numLimpo = (snapshot.numeroCard || '').replace(/\D/g, '') || 'Comercial';
+  const sufixoVersao = versao ? `_v${versao}` : '';
+  a.download = `Proposta_BrinDay_${numLimpo}${sufixoVersao}.docx`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  window.URL.revokeObjectURL(url);
+}
+
 
 
 

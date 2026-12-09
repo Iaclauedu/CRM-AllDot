@@ -14,35 +14,137 @@ import {
   ArrowRight,
   Layers,
   Check,
+  Eye,
+  CopyPlus,
+  FileDown,
+  Loader2,
+  Plus,
+  Lock,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { formatarDataHora, formatarData } from '@/lib/utils';
+import { formatarDataHora, formatarData, formatarMoeda } from '@/lib/utils';
 import {
   OPCOES_TAREFAS_PIPELINE,
+  OPCOES_STATUS_PROPOSTA,
   type Negocio,
   type Atividade,
+  type PropostaComercial,
+  type StatusProposta,
 } from '@/lib/mock-data';
 import { createClient } from '@/lib/supabase/client';
+import {
+  buscarPropostasDoBanco,
+  atualizarStatusPropostaNoBanco,
+  exportarPropostaWordDoSnapshot,
+} from '@/lib/supabase/service';
 import { ModalPropostaBrinday } from '@/components/negocio/modal-proposta-brinday';
 
 interface ColunaTimelineProps {
   negocio: Negocio;
   onAdicionarAtividade: (atividade: Atividade) => void;
+  onSincronizarAtividadeLocal?: (atividade: Atividade) => void;
   onConcluirAtividade: (atividadeId: string) => void;
-  abaInicial?: 'nota' | 'tarefa' | 'log';
+  abaInicial?: 'nota' | 'tarefa' | 'log' | 'propostas';
 }
 
 export function ColunaTimeline({
   negocio,
   onAdicionarAtividade,
+  onSincronizarAtividadeLocal,
   onConcluirAtividade,
   abaInicial = 'nota',
 }: ColunaTimelineProps) {
-  const [abaAtiva, setAbaAtiva] = React.useState<'nota' | 'tarefa' | 'log'>(abaInicial);
+  const [abaAtiva, setAbaAtiva] = React.useState<'nota' | 'tarefa' | 'log' | 'propostas'>(
+    abaInicial
+  );
   const [modalPropostaAberta, setModalPropostaAberta] = React.useState(false);
+  const [propostaSelecionada, setPropostaSelecionada] =
+    React.useState<PropostaComercial | null>(null);
+  const [modoModalProposta, setModoModalProposta] = React.useState<
+    'novo' | 'visualizar' | 'nova_versao'
+  >('novo');
+  const [propostasNegocio, setPropostasNegocio] = React.useState<PropostaComercial[]>([]);
+  const [carregandoPropostas, setCarregandoPropostas] = React.useState(false);
+  const [atualizandoStatusPropId, setAtualizandoStatusPropId] = React.useState<
+    string | null
+  >(null);
+  const [baixandoPropId, setBaixandoPropId] = React.useState<string | null>(null);
   const [nomeUsuarioAtual, setNomeUsuarioAtual] = React.useState('Equipe Comercial');
+
+  const carregarPropostasDoNegocio = React.useCallback(async () => {
+    if (!negocio?.id) return;
+    setCarregandoPropostas(true);
+    try {
+      const lista = await buscarPropostasDoBanco({ negocio_id: negocio.id });
+      setPropostasNegocio(lista);
+    } finally {
+      setCarregandoPropostas(false);
+    }
+  }, [negocio?.id]);
+
+  React.useEffect(() => {
+    carregarPropostasDoNegocio();
+  }, [carregarPropostasDoNegocio]);
+
+  React.useEffect(() => {
+    const handler = () => {
+      carregarPropostasDoNegocio();
+    };
+    window.addEventListener('propostas-atualizadas', handler);
+    return () => window.removeEventListener('propostas-atualizadas', handler);
+  }, [carregarPropostasDoNegocio]);
+
+  const abrirNovaProposta = () => {
+    setPropostaSelecionada(null);
+    setModoModalProposta('novo');
+    setModalPropostaAberta(true);
+  };
+
+  const abrirVisualizarProposta = (prop: PropostaComercial) => {
+    setPropostaSelecionada(prop);
+    setModoModalProposta('visualizar');
+    setModalPropostaAberta(true);
+  };
+
+  const abrirNovaVersaoProposta = (prop: PropostaComercial) => {
+    setPropostaSelecionada(prop);
+    setModoModalProposta('nova_versao');
+    setModalPropostaAberta(true);
+  };
+
+  const handleAlterarStatusProposta = async (
+    prop: PropostaComercial,
+    novoStatus: StatusProposta
+  ) => {
+    setAtualizandoStatusPropId(prop.id);
+    try {
+      const atualizada = await atualizarStatusPropostaNoBanco(
+        prop.id,
+        novoStatus,
+        prop.negocio_id
+      );
+      setPropostasNegocio((prev) =>
+        prev.map((item) => (item.id === atualizada.id ? atualizada : item))
+      );
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Erro ao atualizar status da proposta.');
+    } finally {
+      setAtualizandoStatusPropId(null);
+    }
+  };
+
+  const handleBaixarWordProposta = async (prop: PropostaComercial) => {
+    setBaixandoPropId(prop.id);
+    try {
+      await exportarPropostaWordDoSnapshot(prop.dados_snapshot, prop.versao);
+    } catch {
+      alert('Não foi possível baixar o Word desta versão.');
+    } finally {
+      setBaixandoPropId(null);
+    }
+  };
 
   React.useEffect(() => {
     setAbaAtiva(abaInicial);
@@ -144,10 +246,10 @@ export function ColunaTimeline({
     <div className="flex flex-col h-full space-y-4">
       {/* Abas Superiores de Criação Rápida */}
       <div className="rounded-xl border border-border bg-card p-3 shadow-sm">
-        <div className="flex items-center gap-1 border-b border-border/60 pb-2 mb-3">
+        <div className="flex flex-wrap items-center gap-1 border-b border-border/60 pb-2 mb-3">
           <button
             onClick={() => setAbaAtiva('nota')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${abaAtiva === 'nota'
+            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${abaAtiva === 'nota'
                 ? 'bg-accent text-foreground font-semibold'
                 : 'text-muted-foreground hover:bg-accent/50 hover:text-foreground'
               }`}
@@ -158,7 +260,7 @@ export function ColunaTimeline({
 
           <button
             onClick={() => setAbaAtiva('tarefa')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${abaAtiva === 'tarefa'
+            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${abaAtiva === 'tarefa'
                 ? 'bg-accent text-foreground font-semibold'
                 : 'text-muted-foreground hover:bg-accent/50 hover:text-foreground'
               }`}
@@ -169,7 +271,7 @@ export function ColunaTimeline({
 
           <button
             onClick={() => setAbaAtiva('log')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${abaAtiva === 'log'
+            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${abaAtiva === 'log'
                 ? 'bg-accent text-foreground font-semibold'
                 : 'text-muted-foreground hover:bg-accent/50 hover:text-foreground'
               }`}
@@ -180,7 +282,19 @@ export function ColunaTimeline({
 
           <button
             type="button"
-            onClick={() => setModalPropostaAberta(true)}
+            onClick={() => setAbaAtiva('propostas')}
+            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${abaAtiva === 'propostas'
+                ? 'bg-accent text-foreground font-semibold'
+                : 'text-muted-foreground hover:bg-accent/50 hover:text-foreground'
+              }`}
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-400" />
+            <span>Propostas ({propostasNegocio.length})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={abrirNovaProposta}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-[#034550]/10 text-[#034550] dark:bg-[#D4EF2E]/15 dark:text-[#D4EF2E] hover:bg-[#034550]/20 dark:hover:bg-[#D4EF2E]/25 border border-[#034550]/25 dark:border-[#D4EF2E]/40 shadow-sm ml-auto"
             title="Gerar Proposta Comercial Oficial BrinDay"
           >
@@ -294,6 +408,160 @@ export function ColunaTimeline({
               </Button>
             </div>
           </form>
+        )}
+
+        {/* Aba Histórico de Propostas */}
+        {abaAtiva === 'propostas' && (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-semibold text-foreground">
+                  Histórico de Propostas Comerciais
+                </p>
+                <p className="text-[11px] text-muted-foreground">
+                  Versões salvas ficam preservadas com condições e valores exatos.
+                </p>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                onClick={abrirNovaProposta}
+                className="h-7 text-xs gap-1"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>Nova Proposta</span>
+              </Button>
+            </div>
+
+            {carregandoPropostas ? (
+              <div className="py-6 text-center text-xs text-muted-foreground">
+                <Loader2 className="h-5 w-5 mx-auto animate-spin text-emerald-400 mb-1.5" />
+                Carregando versões salvas...
+              </div>
+            ) : propostasNegocio.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted-foreground space-y-1">
+                <p className="font-medium text-foreground">
+                  Nenhuma proposta salva nesta oportunidade ainda.
+                </p>
+                <p>
+                  Clique em &quot;Nova Proposta&quot; e utilize o botão &quot;Salvar Proposta&quot;
+                  para registrar a versão 1.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                {propostasNegocio.map((prop) => {
+                  const freteResumo =
+                    prop.frete_valor > 0
+                      ? `${formatarMoeda(prop.frete_valor)} (${prop.frete_tipo})`
+                      : prop.frete_tipo;
+
+                  return (
+                    <div
+                      key={prop.id}
+                      className="rounded-lg border border-border bg-background/60 p-3 space-y-2"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-mono text-xs font-bold text-foreground">
+                            {prop.numero_proposta} • v{prop.versao}
+                          </span>
+                          {prop.versao_atual ? (
+                            <Badge variant="success" className="text-[10px]">
+                              Versão atual
+                            </Badge>
+                          ) : (
+                            <Badge variant="warning" className="text-[10px]">
+                              Versão anterior
+                            </Badge>
+                          )}
+                          <span className="inline-flex items-center gap-1 text-[10px] text-muted-foreground">
+                            <Lock className="h-2.5 w-2.5" />
+                          </span>
+                        </div>
+
+                        <select
+                          value={prop.status}
+                          disabled={atualizandoStatusPropId === prop.id}
+                          onChange={(e) =>
+                            handleAlterarStatusProposta(prop, e.target.value as StatusProposta)
+                          }
+                          className="h-6 rounded border border-input bg-background px-1.5 text-[11px] font-medium text-foreground"
+                        >
+                          {OPCOES_STATUS_PROPOSTA.map((op) => (
+                            <option key={op.valor} value={op.valor}>
+                              {op.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2 text-[11px] rounded border border-border/50 bg-card/40 px-2.5 py-1.5">
+                        <div>
+                          <span className="text-[10px] text-muted-foreground block">Subtotal</span>
+                          <strong className="font-mono">{formatarMoeda(prop.subtotal)}</strong>
+                        </div>
+                        <div className="truncate">
+                          <span className="text-[10px] text-muted-foreground block">Frete</span>
+                          <strong title={freteResumo}>{freteResumo}</strong>
+                        </div>
+                        <div className="text-right">
+                          <span className="text-[10px] text-muted-foreground block">Total</span>
+                          <strong className="font-mono text-emerald-400">
+                            {formatarMoeda(prop.total_geral)}
+                          </strong>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-muted-foreground">
+                        <span>
+                          {prop.responsavel_nome} • {formatarDataHora(prop.criado_em)} •{' '}
+                          {prop.dados_snapshot?.produtos?.length || 0} item(ns)
+                        </span>
+                        <div className="flex items-center gap-1">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => abrirVisualizarProposta(prop)}
+                            className="h-6 px-2 text-[10px] gap-1"
+                          >
+                            <Eye className="h-3 w-3" />
+                            Visualizar
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => abrirNovaVersaoProposta(prop)}
+                            className="h-6 px-2 text-[10px] gap-1"
+                          >
+                            <CopyPlus className="h-3 w-3" />
+                            Nova Versão
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={baixandoPropId === prop.id}
+                            onClick={() => handleBaixarWordProposta(prop)}
+                            className="h-6 px-2 text-[10px] gap-1"
+                          >
+                            {baixandoPropId === prop.id ? (
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                            ) : (
+                              <FileDown className="h-3 w-3" />
+                            )}
+                            Word
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         )}
       </div>
 
@@ -415,7 +683,17 @@ export function ColunaTimeline({
         open={modalPropostaAberta}
         onOpenChange={setModalPropostaAberta}
         negocio={negocio}
+        propostaInicial={propostaSelecionada}
+        modoInicial={modoModalProposta}
         onRegistrarAtividade={onAdicionarAtividade}
+        onPropostaSalva={(propostaSalva, atividadeSalva) => {
+          carregarPropostasDoNegocio();
+          if (atividadeSalva && onSincronizarAtividadeLocal) {
+            onSincronizarAtividadeLocal(atividadeSalva);
+          }
+          setPropostaSelecionada(propostaSalva);
+          setModoModalProposta('visualizar');
+        }}
       />
     </div>
   );

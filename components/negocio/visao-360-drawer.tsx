@@ -38,7 +38,7 @@ interface Visao360DrawerProps {
   onMarcarPerdido?: (negocio: Negocio) => void;
   onExcluirNegocio?: (negocioId: string) => void;
   etapas?: EtapaFunil[];
-  abaInicialTimeline?: 'nota' | 'tarefa' | 'log';
+  abaInicialTimeline?: 'nota' | 'tarefa' | 'log' | 'propostas';
 }
 
 export function Visao360Drawer({
@@ -78,6 +78,17 @@ export function Visao360Drawer({
     await criarAtividadeNoBanco({
       ...novaAtividade,
       negocio_id: negocio.id,
+    });
+  };
+
+  const handleSincronizarAtividadeLocal = (novaAtividade: Atividade) => {
+    const listaAtualizada = [
+      novaAtividade,
+      ...(negocio.atividades || []).filter((a) => a.id !== novaAtividade.id),
+    ];
+    onAtualizarNegocio(negocio.id, {
+      atividades: listaAtualizada,
+      ultima_atividade_em: new Date().toISOString(),
     });
   };
 
@@ -237,6 +248,7 @@ export function Visao360Drawer({
             <ColunaTimeline
               negocio={negocio}
               onAdicionarAtividade={handleAdicionarAtividade}
+              onSincronizarAtividadeLocal={handleSincronizarAtividadeLocal}
               onConcluirAtividade={handleConcluirAtividade}
               abaInicial={abaInicialTimeline}
             />

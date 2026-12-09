@@ -257,6 +257,86 @@ export interface Atividade {
   criado_em: string;
 }
 
+export type StatusProposta =
+  | 'emitida'
+  | 'enviada'
+  | 'aprovada'
+  | 'recusada'
+  | 'substituida';
+
+export const OPCOES_STATUS_PROPOSTA: { valor: StatusProposta; label: string }[] = [
+  { valor: 'emitida', label: 'Emitida' },
+  { valor: 'enviada', label: 'Enviada' },
+  { valor: 'aprovada', label: 'Aprovada' },
+  { valor: 'recusada', label: 'Recusada' },
+  { valor: 'substituida', label: 'Substituída' },
+];
+
+export interface ItemProdutoPropostaSnapshot {
+  id: string;
+  codigo: string;
+  nome: string;
+  descricao: string;
+  dimensoes?: string;
+  quantidade: number;
+  valorUnitario: number;
+  subtotal: number;
+  imagemUrl?: string;
+}
+
+export interface PropostaSnapshot {
+  numeroCard: string;
+  data: string;
+  vendedor: string;
+  empresaNome: string;
+  empresaDoc: string;
+  empresaEndereco: string;
+  contatoNome: string;
+  contatoTelefone: string;
+  contatoEmail: string;
+  subtotal: number;
+  freteValor: number;
+  tipoFrete: string;
+  totalGeral: number;
+  formaPagamento: string;
+  prazoEntrega: string;
+  validadeProposta: string;
+  faturamento: string;
+  observacoes: string;
+  produtos: ItemProdutoPropostaSnapshot[];
+}
+
+export interface PropostaComercial {
+  id: string;
+  organizacao_id?: string;
+  negocio_id?: string | null;
+  empresa_id?: string | null;
+  contato_id?: string | null;
+  responsavel_id?: string | null;
+  responsavel_nome: string;
+  responsavel_avatar?: string;
+  numero_proposta: string;
+  versao: number;
+  versao_atual: boolean;
+  status: StatusProposta;
+  subtotal: number;
+  frete_tipo: string;
+  frete_valor: number;
+  total_geral: number;
+  forma_pagamento: string;
+  prazo_entrega: string;
+  validade_proposta: string;
+  faturamento: string;
+  observacoes: string;
+  dados_snapshot: PropostaSnapshot;
+  criado_em: string;
+  atualizado_em: string;
+  negocio_titulo?: string;
+  negocio_codigo?: string;
+  empresa_nome?: string;
+  contato_nome?: string;
+}
+
 export type RegraCriacaoNegocioLP =
   | 'sempre_criar'
   | 'atualizar_aberto'

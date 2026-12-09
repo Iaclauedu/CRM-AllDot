@@ -6,6 +6,7 @@ import {
   Search,
   Kanban,
   CheckSquare,
+  FileSpreadsheet,
   Building2,
   Users,
   Package,
@@ -183,6 +184,16 @@ export function CommandPalette() {
                 <div className="flex items-center gap-2">
                   <CheckSquare className="h-4 w-4 text-emerald-500" />
                   <span>Central de Tarefas</span>
+                </div>
+                <span className="text-[11px] text-muted-foreground">Ir</span>
+              </button>
+              <button
+                onClick={() => navegarPara('/propostas')}
+                className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs text-foreground/90 hover:bg-accent hover:text-accent-foreground transition-colors"
+              >
+                <div className="flex items-center gap-2">
+                  <FileSpreadsheet className="h-4 w-4 text-emerald-400" />
+                  <span>Propostas Comerciais</span>
                 </div>
                 <span className="text-[11px] text-muted-foreground">Ir</span>
               </button>

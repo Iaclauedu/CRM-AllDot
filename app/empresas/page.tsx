@@ -12,6 +12,7 @@ import {
   Mail,
   MapPin,
   CheckCircle2,
+  FileSpreadsheet,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -19,6 +20,7 @@ import { Badge } from '@/components/ui/badge';
 import { Sidebar } from '@/components/layout/sidebar';
 import { Topbar } from '@/components/layout/topbar';
 import { CommandPalette } from '@/components/layout/command-palette';
+import { ModalHistoricoCliente } from '@/components/propostas/modal-historico-cliente';
 import {
   ModalCriarEmpresa,
   formatarCpfCnpj,
@@ -43,6 +45,7 @@ export default function PaginaEmpresas() {
   const [busca, setBusca] = React.useState('');
   const [modalAberta, setModalAberta] = React.useState(false);
   const [empresaEditando, setEmpresaEditando] = React.useState<Empresa | null>(null);
+  const [empresaPropostas, setEmpresaPropostas] = React.useState<Empresa | null>(null);
   const [feedback, setFeedback] = React.useState<string | null>(null);
 
   // Carrega empresas e membros reais do Supabase
@@ -300,15 +303,25 @@ export default function PaginaEmpresas() {
                           {formatarData(emp.criado_em)}
                         </td>
 
-                        <td className="py-2.5 px-3 text-right">
-                          <button
-                            type="button"
-                            onClick={() => abrirEdicaoEmpresa(emp)}
-                            title="Editar cadastro"
-                            className="rounded p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
-                          >
-                            <Pencil className="h-3.5 w-3.5" />
-                          </button>
+                        <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => setEmpresaPropostas(emp)}
+                              title="Histórico de propostas"
+                              className="rounded p-1.5 text-muted-foreground hover:bg-emerald-500/10 hover:text-emerald-400 transition-colors"
+                            >
+                              <FileSpreadsheet className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => abrirEdicaoEmpresa(emp)}
+                              title="Editar cadastro"
+                              className="rounded p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -334,6 +347,15 @@ export default function PaginaEmpresas() {
           onSalvar={handleSalvarEmpresa}
           empresasExistentes={empresas}
           empresaEditando={empresaEditando}
+        />
+
+        <ModalHistoricoCliente
+          open={Boolean(empresaPropostas)}
+          onOpenChange={(aberto) => {
+            if (!aberto) setEmpresaPropostas(null);
+          }}
+          tituloContexto={empresaPropostas?.razao_social || empresaPropostas?.nome || 'Empresa'}
+          empresaId={empresaPropostas?.id}
         />
       </div>
     </div>
