@@ -343,6 +343,8 @@ export type RegraCriacaoNegocioLP =
   | 'bloquear_duplicado';
 
 export interface ConfiguracaoIntegracaoLP {
+  id?: string;
+  nome?: string;
   url_landing_page: string;
   origem_padrao: string;
   funil_id: string;
@@ -351,6 +353,8 @@ export interface ConfiguracaoIntegracaoLP {
   regra_criacao_negocio: RegraCriacaoNegocioLP;
   atualizar_contato_existente: boolean;
   ativo: boolean;
+  criado_em?: string;
+  atualizado_em?: string;
 }
 
 export interface Negocio {

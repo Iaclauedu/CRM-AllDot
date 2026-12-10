@@ -20,6 +20,7 @@ import {
 } from '@/lib/mock-data';
 import {
   criarProdutoNoBanco,
+  buscarProdutosDoBanco,
   buscarUnidadesMedidasDoBanco,
   buscarCategoriasProdutoDoBanco,
 } from '@/lib/supabase/service';
@@ -46,10 +47,11 @@ export function ModalCadastrarProdutoRapido({
     React.useState<CategoriaProdutoItem[]>(DADOS_CATEGORIAS_PRODUTO);
   const [unidadeId, setUnidadeId] = React.useState<string>(DADOS_UNIDADES_MEDIDAS[0].id);
   const [categoriaId, setCategoriaId] = React.useState<string>(DADOS_CATEGORIAS_PRODUTO[0].id);
+  const [produtosExistentes, setProdutosExistentes] = React.useState<Produto[]>([]);
   const [salvando, setSalvando] = React.useState(false);
   const [erro, setErro] = React.useState<string | null>(null);
 
-  // Carrega unidades e categorias atualizadas do Supabase ao abrir
+  // Carrega unidades, categorias e catálogo atual para evitar duplicidade de SKU
   React.useEffect(() => {
     if (!open) return;
     setErro(null);
@@ -61,7 +63,8 @@ export function ModalCadastrarProdutoRapido({
     Promise.all([
       buscarUnidadesMedidasDoBanco(),
       buscarCategoriasProdutoDoBanco(),
-    ]).then(([unidades, categorias]) => {
+      buscarProdutosDoBanco(),
+    ]).then(([unidades, categorias, produtosCatalogo]) => {
       if (unidades && unidades.length > 0) {
         setUnidadesMedidas(unidades);
         setUnidadeId(unidades[0].id);
@@ -70,8 +73,21 @@ export function ModalCadastrarProdutoRapido({
         setCategoriasProduto(categorias);
         setCategoriaId(categorias[0].id);
       }
+      if (Array.isArray(produtosCatalogo)) {
+        setProdutosExistentes(produtosCatalogo);
+      }
     });
   }, [open]);
+
+  const skuDuplicadoAtual = React.useMemo(() => {
+    const skuAlvo = sku.trim().toLowerCase();
+    if (!skuAlvo) return null;
+    return (
+      produtosExistentes.find(
+        (p) => (p.codigo_sku || '').trim().toLowerCase() === skuAlvo
+      ) || null
+    );
+  }, [sku, produtosExistentes]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -86,6 +102,13 @@ export function ModalCadastrarProdutoRapido({
       return;
     }
 
+    if (skuDuplicadoAtual) {
+      setErro(
+        `Já existe um produto cadastrado com o SKU "${sku.trim()}" (${skuDuplicadoAtual.nome}). Informe um código SKU diferente.`
+      );
+      return;
+    }
+
     setSalvando(true);
     setErro(null);
 
@@ -93,14 +116,10 @@ export function ModalCadastrarProdutoRapido({
       const unidadeItem = unidadesMedidas.find((u) => u.id === unidadeId);
       const categoriaItem = categoriasProduto.find((c) => c.id === categoriaId);
 
-      const skuFinal =
-        sku.trim() ||
-        `SKU-${nome.trim().slice(0, 3).toUpperCase()}-${Math.floor(Math.random() * 9000 + 1000)}`;
-
       const novoProduto = await criarProdutoNoBanco({
         nome: nome.trim(),
         valor: valorNumerico,
-        codigo_sku: skuFinal,
+        codigo_sku: sku.trim(),
         descricao: descricao.trim(),
         unidades_medidas: unidadeId,
         unidade_medida: unidadeItem?.nome || 'Unidade',
@@ -183,10 +202,22 @@ export function ModalCadastrarProdutoRapido({
               </label>
               <Input
                 value={sku}
-                onChange={(e) => setSku(e.target.value)}
+                onChange={(e) => {
+                  setSku(e.target.value);
+                  if (erro) setErro(null);
+                }}
                 placeholder="Ex: CAN-POR-01 (ou deixe vazio)"
-                className="h-9 text-xs font-mono"
+                className={`h-9 text-xs font-mono ${
+                  skuDuplicadoAtual
+                    ? 'border-rose-500 focus-visible:ring-rose-500'
+                    : ''
+                }`}
               />
+              {skuDuplicadoAtual && (
+                <p className="mt-1 text-[11px] text-rose-400">
+                  SKU já utilizado por &quot;{skuDuplicadoAtual.nome}&quot;.
+                </p>
+              )}
             </div>
           </div>
 

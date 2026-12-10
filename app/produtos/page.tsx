@@ -250,9 +250,28 @@ export default function PaginaProdutos() {
     }));
   };
 
+  const skuDuplicadoAtual = React.useMemo(() => {
+    const skuAlvo = sku.trim().toLowerCase();
+    if (!skuAlvo) return null;
+    return (
+      produtos.find(
+        (p) =>
+          p.id !== produtoEditando?.id &&
+          (p.codigo_sku || '').trim().toLowerCase() === skuAlvo
+      ) || null
+    );
+  }, [sku, produtos, produtoEditando]);
+
   const handleSalvarProduto = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!nome.trim() || !valor) return;
+
+    if (skuDuplicadoAtual) {
+      setErroModal(
+        `Já existe um produto cadastrado com o SKU "${sku.trim()}" (${skuDuplicadoAtual.nome}). Informe um código SKU diferente.`
+      );
+      return;
+    }
 
     setErroModal(null);
     setSalvando(true);
@@ -307,7 +326,7 @@ export default function PaginaProdutos() {
         const novoProduto = await criarProdutoNoBanco({
           nome: nome.trim(),
           descricao: descricao.trim(),
-          codigo_sku: sku.trim() || `SKU-${Math.floor(Math.random() * 9000 + 1000)}`,
+          codigo_sku: sku.trim(),
           valor: valorFinal,
           unidades_medidas: unidadeMedidaId,
           unidade_medida: nomeUnidade,
@@ -844,9 +863,22 @@ export default function PaginaProdutos() {
                   </label>
                   <Input
                     value={sku}
-                    onChange={(e) => setSku(e.target.value)}
-                    placeholder="SKU-PRO-01"
+                    onChange={(e) => {
+                      setSku(e.target.value);
+                      if (erroModal) setErroModal(null);
+                    }}
+                    placeholder="SKU-PRO-01 (ou deixe vazio para gerar)"
+                    className={
+                      skuDuplicadoAtual
+                        ? 'border-rose-500 focus-visible:ring-rose-500'
+                        : undefined
+                    }
                   />
+                  {skuDuplicadoAtual && (
+                    <p className="mt-1 text-[11px] text-rose-400">
+                      SKU já utilizado por &quot;{skuDuplicadoAtual.nome}&quot;. Informe outro código.
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label className="text-xs font-medium text-foreground mb-1 block">

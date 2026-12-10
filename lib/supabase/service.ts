@@ -2635,11 +2635,13 @@ export async function criarProdutoNoBanco(novo: Partial<Produto>): Promise<Produ
   const categoriaNome =
     novo.categoria_nome || categoriaEncontrada?.nome || DADOS_CATEGORIAS_PRODUTO[0].nome;
 
+  const skuLimpo = typeof novo.codigo_sku === 'string' ? novo.codigo_sku.trim() : '';
+
   const produtoLocal: Produto = {
     id: novo.id || crypto.randomUUID(),
     nome: novo.nome || 'Novo Produto',
     descricao: novo.descricao || '',
-    codigo_sku: novo.codigo_sku || `SKU-${Math.floor(Math.random() * 9000 + 1000)}`,
+    codigo_sku: skuLimpo,
     valor: novo.valor || 0,
     unidades_medidas: unidadeId,
     unidade_medida: unidadeNome,
@@ -2665,12 +2667,17 @@ export async function criarProdutoNoBanco(novo: Partial<Produto>): Promise<Produ
     return json.produto as Produto;
   }
 
+  const produtoLocalComSku: Produto = {
+    ...produtoLocal,
+    codigo_sku: skuLimpo || `SKU-${Math.floor(Math.random() * 9000 + 1000)}`,
+  };
+
   const payloadBanco: any = {
     id: produtoLocal.id,
     organizacao_id: ORG_PADRAO_ID,
     nome: produtoLocal.nome,
     descricao: produtoLocal.descricao,
-    codigo_sku: produtoLocal.codigo_sku,
+    codigo_sku: produtoLocalComSku.codigo_sku,
     valor: produtoLocal.valor,
     unidades_medidas: unidadeId,
     categoria_produto: categoriaId,
@@ -2705,7 +2712,7 @@ export async function criarProdutoNoBanco(novo: Partial<Produto>): Promise<Produ
     console.error('Erro ao cadastrar produto no Supabase:', err);
   }
 
-  return produtoLocal;
+  return produtoLocalComSku;
 }
 
 export async function atualizarProdutoNoBanco(
@@ -3019,8 +3026,11 @@ export async function removerMembroDoBanco(
 // ==============================================================================
 
 const STORAGE_CONFIG_LP_KEY = 'alldot_config_integracao_lp_v1';
+const STORAGE_LISTA_LPS_KEY = 'alldot_lista_integracoes_lp_v1';
 
 export const CONFIG_INTEGRACAO_LP_PADRAO: ConfiguracaoIntegracaoLP = {
+  id: 'default-lp-brinday',
+  nome: 'Landing Page Brinday',
   url_landing_page: 'https://brindes.brindaypersonalizados.com.br/',
   origem_padrao: 'Landing Page Brinday',
   funil_id: FUNIL_PADRAO_ID,
@@ -3032,6 +3042,7 @@ export const CONFIG_INTEGRACAO_LP_PADRAO: ConfiguracaoIntegracaoLP = {
 };
 
 export interface LeadLandingPagePayload {
+  lp_id?: string;
   nome: string;
   email: string;
   empresa: string;
@@ -3060,122 +3071,241 @@ function normalizarTelefoneComparacao(telefone?: string): string {
   return digitos;
 }
 
-export async function buscarConfiguracaoIntegracaoLP(): Promise<ConfiguracaoIntegracaoLP> {
+function normalizarUrlParaMatch(url?: string): string {
+  if (!url) return '';
   try {
-    const supabaseAnon = criarClienteAnonStateless();
-    const { data, error } = await supabaseAnon
-      .from('configuracoes_integracao_lp')
-      .select('*')
-      .eq('organizacao_id', ORG_PADRAO_ID)
-      .maybeSingle();
-
-    if (!error && data) {
-      return {
-        url_landing_page:
-          data.url_landing_page || CONFIG_INTEGRACAO_LP_PADRAO.url_landing_page,
-        origem_padrao:
-          data.origem_padrao || CONFIG_INTEGRACAO_LP_PADRAO.origem_padrao,
-        funil_id: data.funil_id || CONFIG_INTEGRACAO_LP_PADRAO.funil_id,
-        etapa_id: data.etapa_id || CONFIG_INTEGRACAO_LP_PADRAO.etapa_id,
-        responsavel_id:
-          data.responsavel_id || CONFIG_INTEGRACAO_LP_PADRAO.responsavel_id,
-        regra_criacao_negocio:
-          data.regra_criacao_negocio ||
-          CONFIG_INTEGRACAO_LP_PADRAO.regra_criacao_negocio,
-        atualizar_contato_existente: data.atualizar_contato_existente ?? true,
-        ativo: data.ativo ?? true,
-      };
-    }
-
-    // Fallback: verifica no campo campos_personalizados ou definicoes
-    const { data: defRow } = await supabaseAnon
-      .from('campos_definicoes')
-      .select('opcoes_json')
-      .eq('organizacao_id', ORG_PADRAO_ID)
-      .eq('entidade', 'negocio')
-      .eq('nome_chave', '_config_integracao_lp')
-      .maybeSingle();
-
-    if (defRow?.opcoes_json && typeof defRow.opcoes_json === 'object' && !Array.isArray(defRow.opcoes_json)) {
-      return {
-        ...CONFIG_INTEGRACAO_LP_PADRAO,
-        ...(defRow.opcoes_json as Partial<ConfiguracaoIntegracaoLP>),
-      };
-    }
+    const parsed = new URL(url.trim());
+    return `${parsed.host}${parsed.pathname}`.replace(/\/+$/, '').toLowerCase();
   } catch {
-    // Fallback local
+    return url
+      .trim()
+      .replace(/^https?:\/\//i, '')
+      .split('?')[0]
+      .replace(/\/+$/, '')
+      .toLowerCase();
   }
+}
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function mapearLpRegistro(data: any): ConfiguracaoIntegracaoLP {
+  return {
+    id: data?.id ? String(data.id) : undefined,
+    nome:
+      typeof data?.nome === 'string' && data.nome.trim()
+        ? data.nome.trim()
+        : data?.origem_padrao || CONFIG_INTEGRACAO_LP_PADRAO.nome,
+    url_landing_page:
+      data?.url_landing_page || CONFIG_INTEGRACAO_LP_PADRAO.url_landing_page,
+    origem_padrao:
+      data?.origem_padrao || CONFIG_INTEGRACAO_LP_PADRAO.origem_padrao,
+    funil_id: data?.funil_id || CONFIG_INTEGRACAO_LP_PADRAO.funil_id,
+    etapa_id: data?.etapa_id || CONFIG_INTEGRACAO_LP_PADRAO.etapa_id,
+    responsavel_id:
+      data?.responsavel_id || CONFIG_INTEGRACAO_LP_PADRAO.responsavel_id,
+    regra_criacao_negocio:
+      data?.regra_criacao_negocio ||
+      CONFIG_INTEGRACAO_LP_PADRAO.regra_criacao_negocio,
+    atualizar_contato_existente: data?.atualizar_contato_existente ?? true,
+    ativo: data?.ativo ?? true,
+    criado_em: data?.criado_em || undefined,
+    atualizado_em: data?.atualizado_em || undefined,
+  };
+}
+
+export async function buscarListaIntegracoesLP(): Promise<ConfiguracaoIntegracaoLP[]> {
   if (typeof window !== 'undefined') {
     try {
-      const salvo = window.localStorage.getItem(STORAGE_CONFIG_LP_KEY);
-      if (salvo) {
-        return { ...CONFIG_INTEGRACAO_LP_PADRAO, ...JSON.parse(salvo) };
+      const res = await fetch('/api/landing-pages', {
+        method: 'GET',
+        cache: 'no-store',
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (Array.isArray(json?.landing_pages)) {
+          const lista = json.landing_pages.map(mapearLpRegistro);
+          try {
+            window.localStorage.setItem(STORAGE_LISTA_LPS_KEY, JSON.stringify(lista));
+          } catch {
+            // ignore
+          }
+          return lista;
+        }
+      }
+    } catch {
+      // Fallback local
+    }
+
+    try {
+      const salvoLista = window.localStorage.getItem(STORAGE_LISTA_LPS_KEY);
+      if (salvoLista) {
+        const parsed = JSON.parse(salvoLista);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed.map(mapearLpRegistro);
+        }
+      }
+      const salvoUnico = window.localStorage.getItem(STORAGE_CONFIG_LP_KEY);
+      if (salvoUnico) {
+        return [mapearLpRegistro(JSON.parse(salvoUnico))];
       }
     } catch {
       // ignore
     }
+
+    return [CONFIG_INTEGRACAO_LP_PADRAO];
   }
 
-  return CONFIG_INTEGRACAO_LP_PADRAO;
+  try {
+    const supabaseDados = (criarClienteServidorPrivilegiado() ||
+      criarClienteAnonStateless()) as any;
+    const mapa = new Map<string, ConfiguracaoIntegracaoLP>();
+
+    const { data: rowsTabela, error } = await supabaseDados
+      .from('configuracoes_integracao_lp')
+      .select('*')
+      .eq('organizacao_id', ORG_PADRAO_ID);
+
+    if (!error && Array.isArray(rowsTabela)) {
+      for (const r of rowsTabela) {
+        const item = mapearLpRegistro(r);
+        if (item.id) mapa.set(item.id, item);
+      }
+    }
+
+    const { data: listaRow } = await supabaseDados
+      .from('campos_definicoes')
+      .select('opcoes_json')
+      .eq('organizacao_id', ORG_PADRAO_ID)
+      .eq('entidade', 'negocio')
+      .eq('nome_chave', '_lista_integracoes_lp')
+      .maybeSingle();
+
+    if (Array.isArray(listaRow?.opcoes_json)) {
+      for (const r of listaRow.opcoes_json) {
+        const item = mapearLpRegistro(r);
+        if (item.id && !mapa.has(item.id)) {
+          mapa.set(item.id, item);
+        }
+      }
+    }
+
+    if (mapa.size === 0) {
+      const { data: defRow } = await supabaseDados
+        .from('campos_definicoes')
+        .select('opcoes_json')
+        .eq('organizacao_id', ORG_PADRAO_ID)
+        .eq('entidade', 'negocio')
+        .eq('nome_chave', '_config_integracao_lp')
+        .maybeSingle();
+
+      if (
+        defRow?.opcoes_json &&
+        typeof defRow.opcoes_json === 'object' &&
+        !Array.isArray(defRow.opcoes_json)
+      ) {
+        const legacy = mapearLpRegistro({
+          id: 'default-lp-legacy',
+          ...(defRow.opcoes_json as Partial<ConfiguracaoIntegracaoLP>),
+        });
+        mapa.set(legacy.id!, legacy);
+      }
+    }
+
+    if (mapa.size > 0) {
+      return Array.from(mapa.values()).sort((a, b) => {
+        const tB = new Date(b.atualizado_em || b.criado_em || 0).getTime();
+        const tA = new Date(a.atualizado_em || a.criado_em || 0).getTime();
+        return tB - tA;
+      });
+    }
+  } catch {
+    // fallback padrão
+  }
+
+  return [CONFIG_INTEGRACAO_LP_PADRAO];
+}
+
+export async function buscarConfiguracaoIntegracaoLP(
+  lpId?: string,
+  urlConversao?: string
+): Promise<ConfiguracaoIntegracaoLP> {
+  const lista = await buscarListaIntegracoesLP();
+  if (!lista || lista.length === 0) {
+    return CONFIG_INTEGRACAO_LP_PADRAO;
+  }
+
+  if (lpId) {
+    const porId = lista.find((item) => item.id === lpId);
+    if (porId) return porId;
+  }
+
+  if (urlConversao) {
+    const alvoNorm = normalizarUrlParaMatch(urlConversao);
+    if (alvoNorm) {
+      const porUrl = lista.find(
+        (item) => normalizarUrlParaMatch(item.url_landing_page) === alvoNorm
+      );
+      if (porUrl) return porUrl;
+    }
+  }
+
+  const primeiraAtiva = lista.find((item) => item.ativo !== false);
+  return primeiraAtiva || lista[0] || CONFIG_INTEGRACAO_LP_PADRAO;
+}
+
+export async function criarIntegracaoLPNoBanco(
+  novaLp: Partial<ConfiguracaoIntegracaoLP>
+): Promise<ConfiguracaoIntegracaoLP> {
+  const res = await fetch('/api/landing-pages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(novaLp),
+  });
+
+  const json = await res.json().catch(() => null);
+  if (!res.ok || !json?.landing_page) {
+    throw new Error(json?.erro || 'Não foi possível cadastrar a Landing Page.');
+  }
+
+  return mapearLpRegistro(json.landing_page);
+}
+
+export async function atualizarIntegracaoLPNoBanco(
+  id: string,
+  dados: Partial<ConfiguracaoIntegracaoLP>
+): Promise<ConfiguracaoIntegracaoLP> {
+  const res = await fetch('/api/landing-pages', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id, ...dados }),
+  });
+
+  const json = await res.json().catch(() => null);
+  if (!res.ok || !json?.landing_page) {
+    throw new Error(json?.erro || 'Não foi possível atualizar a Landing Page.');
+  }
+
+  return mapearLpRegistro(json.landing_page);
+}
+
+export async function excluirIntegracaoLPNoBanco(id: string): Promise<boolean> {
+  const res = await fetch(`/api/landing-pages?id=${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+  return res.ok;
 }
 
 export async function salvarConfiguracaoIntegracaoLP(
   novaConfig: Partial<ConfiguracaoIntegracaoLP>
 ): Promise<ConfiguracaoIntegracaoLP> {
-  const atual = await buscarConfiguracaoIntegracaoLP();
-  const mesclada: ConfiguracaoIntegracaoLP = {
-    ...atual,
-    ...novaConfig,
-  };
-
+  if (novaConfig.id && typeof window !== 'undefined') {
+    return atualizarIntegracaoLPNoBanco(novaConfig.id, novaConfig);
+  }
   if (typeof window !== 'undefined') {
-    try {
-      window.localStorage.setItem(STORAGE_CONFIG_LP_KEY, JSON.stringify(mesclada));
-    } catch {
-      // ignore
-    }
+    return criarIntegracaoLPNoBanco(novaConfig);
   }
 
-  try {
-    const supabaseAnon = criarClienteAnonStateless();
-    const { error } = await supabaseAnon.from('configuracoes_integracao_lp').upsert(
-      {
-        organizacao_id: ORG_PADRAO_ID,
-        url_landing_page: mesclada.url_landing_page,
-        origem_padrao: mesclada.origem_padrao,
-        funil_id: mesclada.funil_id || null,
-        etapa_id: mesclada.etapa_id || null,
-        responsavel_id: mesclada.responsavel_id || null,
-        regra_criacao_negocio: mesclada.regra_criacao_negocio,
-        atualizar_contato_existente: mesclada.atualizar_contato_existente,
-        ativo: mesclada.ativo,
-        atualizado_em: new Date().toISOString(),
-      },
-      { onConflict: 'organizacao_id' }
-    );
-
-    if (error) {
-      // Fallback caso a migration 008 ainda não tenha sido executada no SQL Editor
-      await supabaseAnon.from('campos_definicoes').upsert(
-        {
-          organizacao_id: ORG_PADRAO_ID,
-          entidade: 'negocio',
-          nome_chave: '_config_integracao_lp',
-          label: 'Configuração Integração Landing Page',
-          tipo: 'texto',
-          opcoes_json: mesclada as any,
-          obrigatorio: false,
-          ordem: 998,
-        },
-        { onConflict: 'organizacao_id,entidade,nome_chave' }
-      );
-    }
-  } catch (err) {
-    console.warn('Erro ao persistir configuração LP no Supabase:', err);
-  }
-
-  return mesclada;
+  const atual = await buscarConfiguracaoIntegracaoLP(novaConfig.id);
+  return { ...atual, ...novaConfig };
 }
 
 export async function processarLeadLandingPageNoBanco(
@@ -3186,8 +3316,12 @@ export async function processarLeadLandingPageNoBanco(
   contatoExistenteAtualizado: boolean;
   contatoEncontradoId?: string;
 }> {
-  const supabaseAnon = criarClienteAnonStateless();
-  const config = await buscarConfiguracaoIntegracaoLP();
+  const supabaseAnon = (criarClienteServidorPrivilegiado() ||
+    criarClienteAnonStateless()) as any;
+  const config = await buscarConfiguracaoIntegracaoLP(
+    input.lp_id,
+    input.url_conversao
+  );
   const regraAtiva: RegraCriacaoNegocioLP =
     input.regra_criacao_negocio || config.regra_criacao_negocio || 'atualizar_aberto';
 
@@ -3280,6 +3414,8 @@ export async function processarLeadLandingPageNoBanco(
   // 3. Monta metadados completos do Lead + UTMs + Campanha + Produto de Interesse
   const metadadosLead = {
     capturado_via_lp: true,
+    lp_id: config.id || input.lp_id || undefined,
+    lp_nome: config.nome || undefined,
     lead_nome: nomeLimpo,
     lead_email: emailLimpo,
     lead_empresa: empresaInformada,

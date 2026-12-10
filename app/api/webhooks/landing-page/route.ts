@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import {
   processarLeadLandingPageNoBanco,
   buscarConfiguracaoIntegracaoLP,
+  buscarListaIntegracoesLP,
   type LeadLandingPagePayload,
 } from '@/lib/supabase/service';
 
@@ -18,16 +19,26 @@ export async function OPTIONS() {
   });
 }
 
-export async function GET() {
-  const config = await buscarConfiguracaoIntegracaoLP();
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const lpId = searchParams.get('lp_id') || undefined;
+  const [config, todasLps] = await Promise.all([
+    buscarConfiguracaoIntegracaoLP(lpId),
+    buscarListaIntegracoesLP(),
+  ]);
   return NextResponse.json(
     {
       status: 'online',
       integracao: 'AllDot CRM - Webhook Landing Page',
+      lp_id: config.id || null,
+      lp_nome: config.nome || config.origem_padrao,
       landing_page_alvo: config.url_landing_page,
+      origem_padrao: config.origem_padrao,
       regra_criacao_negocio: config.regra_criacao_negocio,
+      total_lps_configuradas: todasLps.length,
       campos_obrigatorios: ['nome', 'email', 'empresa', 'celular'],
       campos_provisionados: [
+        'lp_id',
         'origem_lead',
         'url_conversao',
         'campanha',
@@ -235,15 +246,21 @@ export async function POST(request: Request) {
     }
 
     const refererHeader = request.headers.get('referer') || '';
+    const { searchParams } = new URL(request.url);
+    const lpId =
+      searchParams.get('lp_id')?.trim() ||
+      obterCampo(baseSource, ['lp_id', 'landing_page_id', 'integracao_lp_id']) ||
+      undefined;
 
     const payloadNormalizado: LeadLandingPagePayload = {
+      lp_id: lpId,
       nome,
       email: email || `${Date.now()}@lead-sem-email.com`,
       empresa,
       celular: celular || 'Não informado',
       origem_lead:
         obterCampo(baseSource, ['origem_lead', 'origem', 'lead_source']) ||
-        'Landing Page Brinday',
+        undefined,
       url_conversao:
         obterCampo(baseSource, [
           'url_conversao',
@@ -252,7 +269,7 @@ export async function POST(request: Request) {
           'url',
         ]) ||
         refererHeader ||
-        'https://brindes.brindaypersonalizados.com.br/',
+        undefined,
       campanha: obterCampo(baseSource, ['campanha', 'campaign', 'utm_campaign']),
       midia: obterCampo(baseSource, ['midia', 'media', 'utm_medium']),
       conjunto_anuncios: obterCampo(baseSource, [

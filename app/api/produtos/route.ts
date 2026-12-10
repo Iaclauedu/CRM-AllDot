@@ -102,6 +102,62 @@ async function obterUsuarioAutenticado(
   }
 }
 
+function normalizarSku(sku?: unknown): string {
+  return typeof sku === 'string' ? sku.trim() : '';
+}
+
+async function buscarProdutoComMesmoSku(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  supabase: any,
+  sku: string,
+  ignorarProdutoId?: string
+): Promise<{ id: string; nome: string; codigo_sku: string } | null> {
+  const skuAlvo = normalizarSku(sku).toLowerCase();
+  if (!skuAlvo) return null;
+
+  const { data, error } = await supabase
+    .from('produtos')
+    .select('id, nome, codigo_sku')
+    .eq('organizacao_id', ORG_PADRAO_ID);
+
+  if (error || !Array.isArray(data)) return null;
+
+  const encontrado = data.find((p) => {
+    if (!p?.id || (ignorarProdutoId && p.id === ignorarProdutoId)) return false;
+    return normalizarSku(p.codigo_sku).toLowerCase() === skuAlvo;
+  });
+
+  return encontrado
+    ? {
+        id: String(encontrado.id),
+        nome: String(encontrado.nome || 'Produto existente'),
+        codigo_sku: normalizarSku(encontrado.codigo_sku),
+      }
+    : null;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function gerarSkuUnico(supabase: any): Promise<string> {
+  const { data } = await supabase
+    .from('produtos')
+    .select('codigo_sku')
+    .eq('organizacao_id', ORG_PADRAO_ID);
+
+  const skusExistentes = new Set(
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (data || []).map((p: any) => normalizarSku(p?.codigo_sku).toLowerCase()).filter(Boolean)
+  );
+
+  for (let tentativa = 0; tentativa < 20; tentativa++) {
+    const candidato = `SKU-${Math.floor(Math.random() * 9000 + 1000)}`;
+    if (!skusExistentes.has(candidato.toLowerCase())) {
+      return candidato;
+    }
+  }
+
+  return `SKU-${Date.now().toString().slice(-6)}`;
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function mapearProdutoLinha(p: any): Produto {
   const rawCustom =
@@ -300,6 +356,22 @@ export async function POST(request: NextRequest) {
       categoriaEncontrada?.id ||
       DADOS_CATEGORIAS_PRODUTO[0].id;
 
+    const skuInformado = normalizarSku(body?.codigo_sku);
+    if (skuInformado) {
+      const produtoConflitante = await buscarProdutoComMesmoSku(supabase, skuInformado);
+      if (produtoConflitante) {
+        return NextResponse.json(
+          {
+            erro: `Já existe um produto cadastrado com o SKU "${skuInformado}" (${produtoConflitante.nome}). Informe um código SKU diferente.`,
+            codigo: 'SKU_DUPLICADO',
+          },
+          { status: 409 }
+        );
+      }
+    }
+
+    const skuFinal = skuInformado || (await gerarSkuUnico(supabase));
+
     const valorNum = Number(body?.valor);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const insertPayload: Record<string, any> = {
@@ -307,10 +379,7 @@ export async function POST(request: NextRequest) {
       organizacao_id: ORG_PADRAO_ID,
       nome,
       descricao: typeof body?.descricao === 'string' ? body.descricao.trim() : '',
-      codigo_sku:
-        typeof body?.codigo_sku === 'string' && body.codigo_sku.trim()
-          ? body.codigo_sku.trim()
-          : `SKU-${Math.floor(Math.random() * 9000 + 1000)}`,
+      codigo_sku: skuFinal,
       valor: Number.isFinite(valorNum) && valorNum >= 0 ? valorNum : 0,
       unidades_medidas: unidadeId,
       categoria_produto: categoriaId,
@@ -326,6 +395,16 @@ export async function POST(request: NextRequest) {
       .insert(insertPayload)
       .select(selectCompleto)
       .single();
+
+    if (error?.code === '23505') {
+      return NextResponse.json(
+        {
+          erro: `Já existe um produto cadastrado com o SKU "${skuFinal}". Informe um código SKU diferente.`,
+          codigo: 'SKU_DUPLICADO',
+        },
+        { status: 409 }
+      );
+    }
 
     if (
       error &&
@@ -355,6 +434,16 @@ export async function POST(request: NextRequest) {
         data = retrySelectBasico.data;
         error = null;
       }
+    }
+
+    if (error?.code === '23505') {
+      return NextResponse.json(
+        {
+          erro: `Já existe um produto cadastrado com o SKU "${skuFinal}". Informe um código SKU diferente.`,
+          codigo: 'SKU_DUPLICADO',
+        },
+        { status: 409 }
+      );
     }
 
     if (error || !data) {
@@ -417,7 +506,26 @@ export async function PATCH(request: NextRequest) {
 
     if (dados.nome !== undefined) updatePayload.nome = dados.nome;
     if (dados.descricao !== undefined) updatePayload.descricao = dados.descricao;
-    if (dados.codigo_sku !== undefined) updatePayload.codigo_sku = dados.codigo_sku;
+    if (dados.codigo_sku !== undefined) {
+      const skuNormalizado = normalizarSku(dados.codigo_sku);
+      if (skuNormalizado) {
+        const produtoConflitante = await buscarProdutoComMesmoSku(
+          supabase,
+          skuNormalizado,
+          produtoId
+        );
+        if (produtoConflitante) {
+          return NextResponse.json(
+            {
+              erro: `Já existe outro produto cadastrado com o SKU "${skuNormalizado}" (${produtoConflitante.nome}). Informe um código SKU diferente.`,
+              codigo: 'SKU_DUPLICADO',
+            },
+            { status: 409 }
+          );
+        }
+      }
+      updatePayload.codigo_sku = skuNormalizado;
+    }
     if (dados.valor !== undefined) updatePayload.valor = dados.valor;
     if (dados.ativo !== undefined) updatePayload.ativo = dados.ativo;
     if (dados.unidades_medidas !== undefined) {
@@ -440,6 +548,15 @@ export async function PATCH(request: NextRequest) {
       .select('id, unidades_medidas, categoria_produto');
 
     if (error) {
+      if (error.code === '23505') {
+        return NextResponse.json(
+          {
+            erro: `Já existe outro produto cadastrado com este código SKU. Informe um código diferente.`,
+            codigo: 'SKU_DUPLICADO',
+          },
+          { status: 409 }
+        );
+      }
       return NextResponse.json(
         { erro: `Não foi possível salvar as alterações do produto: ${error.message}` },
         { status: 500 }
